@@ -41,8 +41,8 @@ You have no Vault login. What you get:
   access.
 - Most triage is reading, and reading is tier 1: container state, health
   and logs are in Loki (labels `container`, `syslog_identifier`) and
-  InfluxDB (`docker_container_*`, `systemd_units`, `zfs*`). Never ask for a
-  shell just to look.
+  InfluxDB (`docker_container_*`, `systemd_units`, `zpool_health`). Never
+  ask for a shell just to look.
 - On the router, the event router's executor does the rest without a
   shell (skill `event-router`, "Executor actions"; client
   `skills/event-router/er-action`, your own identity): `collect` (inspect,
