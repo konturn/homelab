@@ -612,10 +612,10 @@ services:
       retries: 3
       start_period: 30s
     volumes:
-      - {{ docker_persistent_data_path }}/nginx/conf:/etc/nginx
-      - {{ docker_persistent_data_path }}/nginx/webroot:/data/webroot
+      - {{ docker_persistent_data_path }}/nginx/conf:/etc/nginx:ro
+      - {{ docker_persistent_data_path }}/nginx/webroot:/data/webroot:ro
       - /var/log/nginx:/data/log
-      - {{ docker_persistent_data_path }}/certs:/data/certs
+      - {{ docker_persistent_data_path }}/certs:/data/certs:ro
   lab_nginx: 
     image: gitlab-registry.lab.nkontur.com:443/root/homelab/nginx:latest  # docker/images/nginx
     container_name: lab_nginx
@@ -657,9 +657,9 @@ services:
       retries: 3
       start_period: 30s
     volumes:
-      - {{ docker_persistent_data_path }}/lab_nginx/conf:/etc/nginx
+      - {{ docker_persistent_data_path }}/lab_nginx/conf:/etc/nginx:ro
       - /var/log/lab_nginx:/data/log
-      - {{ docker_persistent_data_path }}/certs:/data/certs
+      - {{ docker_persistent_data_path }}/certs:/data/certs:ro
       - {{ docker_persistent_data_path }}/docker-proxy-tls:/data/docker-proxy-tls:ro
   iot_nginx: 
     image: gitlab-registry.lab.nkontur.com:443/root/homelab/nginx:latest  # docker/images/nginx
@@ -702,9 +702,9 @@ services:
       retries: 3
       start_period: 30s
     volumes:
-      - {{ docker_persistent_data_path }}/iot_nginx/conf:/etc/nginx
+      - {{ docker_persistent_data_path }}/iot_nginx/conf:/etc/nginx:ro
       - /var/log/iot_nginx:/data/log
-      - {{ docker_persistent_data_path }}/certs:/data/certs
+      - {{ docker_persistent_data_path }}/certs:/data/certs:ro
   ombi:
     image: linuxserver/ombi:4.53.10@sha256:d72b80ed213650db5eb6dfeb7b35449007712948292bd981a4cd87965a73ccff
     container_name: ombi
