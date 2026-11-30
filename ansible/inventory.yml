@@ -481,10 +481,14 @@ all:
           dest: "{{ docker_persistent_data_path }}/tempo/tempo.yaml"
           name: "tempo"
           mode: "0644"
+        # Holds an InfluxDB token: readable only by the collector's user
+        # (uid 10001 in the otel/opentelemetry-collector-contrib image).
         - src: "docker/otel-collector/config.yaml"
           dest: "{{ docker_persistent_data_path }}/otel-collector/config.yaml"
           name: "otel-collector"
-          mode: "0644"
+          owner: "10001"
+          group: "10001"
+          mode: "0400"
         - src: "docker/grafana/provisioning/datasources/tempo.yml"
           dest: "{{ docker_persistent_data_path }}/grafana/provisioning/datasources/tempo.yml"
           name: "grafana"
