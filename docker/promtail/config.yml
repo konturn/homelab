@@ -211,6 +211,17 @@ scrape_configs:
             - drop:
                 expression: '\(libmdns::fsm\) dropping truncated packet from '
                 drop_counter_reason: snapserver_libmdns_truncated
+      # Plex's nightly scheduled maintenance runs the transcoder, which prints a
+      # bare "decoder information: <n>" line per frame batch (about 96% of all
+      # plex lines, thousands per hour at night). It tripped the log-flood
+      # alert on 2026-11-12, 11-17, 11-20 and 11-25, every time benign. Only
+      # that exact line is dropped; decoder errors and everything else ship.
+      - match:
+          selector: '{container="plex"}'
+          stages:
+            - drop:
+                expression: '^decoder information: [0-9]+\s*$'
+                drop_counter_reason: plex_decoder_information
       # Redact credentials that upstream services embed in request URLs.
       # Telegraf logs the full URL when an HTTP input errors (Tautulli requires
       # its API key as a query parameter, so it cannot move to a header) and
