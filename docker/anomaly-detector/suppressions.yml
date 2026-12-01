@@ -10,8 +10,8 @@
 suppressions:
   - signal: network_devices
     series: "{{ doorbell_address }}"
-    reason: doorbell unreachable since 2026-07-13 (issue 123); known at detector launch
-    until: 2026-11-30
+    reason: doorbell unreachable since 2026-07-13 (issue 123); hardware fix pending
+    until: 2027-03-01
   - signal: network_devices
     series: "{{ back_camera_address }}"
     reason: back camera unreachable; known at detector launch
