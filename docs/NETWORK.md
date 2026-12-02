@@ -409,7 +409,9 @@ were applied once client devices were confirmed working over Tailscale.
 
 Off-tailnet clients get `403` from those vhosts. Hairpinned LAN clients (via the WAN
 address) keep their real 10.x source and are allowed; the guest VLAN has no
-hairpin and no access.
+hairpin and no access. The IoT VLAN hairpins too (for Plex), so the Vaultwarden and
+Audioserve vhosts deny `10.6.0.0/16` explicitly; IoT clients reach Home Assistant
+through `iot_nginx`.
 
 ---
 
