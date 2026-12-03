@@ -1,7 +1,8 @@
 package backend
 
 import (
-	"crypto/ed25519"
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/rand"
 	"encoding/pem"
 	"fmt"
@@ -37,7 +38,7 @@ var sshResourceConfig = map[string]struct {
 }
 
 // SSHBackend mints ephemeral SSH certificates via Vault's SSH CA.
-// It generates a temporary ed25519 keypair, sends the public key to Vault
+// It generates a temporary ECDSA P-384 keypair, sends the public key to Vault
 // for signing, and returns both the signed certificate and private key.
 type SSHBackend struct {
 	signer    VaultSSHSigner
@@ -60,14 +61,17 @@ func (b *SSHBackend) MintCredential(resource string, tier int, ttl time.Duration
 		return nil, fmt.Errorf("unknown SSH resource: %s", resource)
 	}
 
-	// Generate ephemeral ed25519 keypair
-	pubKey, privKey, err := ed25519.GenerateKey(rand.Reader)
+	// Generate an ephemeral ECDSA P-384 keypair. Not Ed25519 or P-256: 256-bit
+	// curves are no longer trusted for authentication (2026-12 NSA advisory),
+	// and P-384 is the stopgap every sshd in the fleet accepts until they all
+	// run an OpenSSH with ML-DSA keys.
+	privKey, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	if err != nil {
-		return nil, fmt.Errorf("generate ed25519 key: %w", err)
+		return nil, fmt.Errorf("generate ecdsa p384 key: %w", err)
 	}
 
 	// Convert to SSH public key format
-	sshPubKey, err := ssh.NewPublicKey(pubKey)
+	sshPubKey, err := ssh.NewPublicKey(&privKey.PublicKey)
 	if err != nil {
 		return nil, fmt.Errorf("convert to ssh public key: %w", err)
 	}

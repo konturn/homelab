@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"testing"
 	"time"
+
+	"golang.org/x/crypto/ssh"
 )
 
 // mockVaultSSHSigner implements VaultSSHSigner for tests.
@@ -21,7 +23,7 @@ func (m *mockVaultSSHSigner) SignSSHKey(role string, publicKey string, validPrin
 
 func TestSSHBackend_MintCredential(t *testing.T) {
 	signer := &mockVaultSSHSigner{
-		signedKey: "ssh-ed25519-cert-v01@openssh.com AAAAMockSignedCert",
+		signedKey: "ecdsa-sha2-nistp384-cert-v01@openssh.com AAAAMockSignedCert",
 	}
 
 	b := NewSSHBackend(signer, "ssh-client-signer")
@@ -33,6 +35,13 @@ func TestSSHBackend_MintCredential(t *testing.T) {
 	if cred.Token == "" {
 		t.Error("expected non-empty private key in token")
 	}
+	parsed, err := ssh.ParsePrivateKey([]byte(cred.Token))
+	if err != nil {
+		t.Fatalf("minted private key does not parse: %v", err)
+	}
+	if got := parsed.PublicKey().Type(); got != ssh.KeyAlgoECDSA384 {
+		t.Errorf("expected key type %s, got %s", ssh.KeyAlgoECDSA384, got)
+	}
 	if cred.LeaseTTL != 15*time.Minute {
 		t.Errorf("expected TTL 15m, got %s", cred.LeaseTTL)
 	}
@@ -42,7 +51,7 @@ func TestSSHBackend_MintCredential(t *testing.T) {
 	if cred.Metadata["type"] != "ssh_certificate" {
 		t.Errorf("expected type ssh_certificate, got %s", cred.Metadata["type"])
 	}
-	if cred.Metadata["certificate"] != "ssh-ed25519-cert-v01@openssh.com AAAAMockSignedCert" {
+	if cred.Metadata["certificate"] != "ecdsa-sha2-nistp384-cert-v01@openssh.com AAAAMockSignedCert" {
 		t.Errorf("expected signed cert in metadata, got %s", cred.Metadata["certificate"])
 	}
 	if cred.Metadata["principal"] != "claude-router" {
@@ -65,7 +74,7 @@ func TestSSHBackend_MintCredential_PerHostRoles(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.resource, func(t *testing.T) {
 			signer := &mockVaultSSHSigner{
-				signedKey: "ssh-ed25519-cert-v01@openssh.com AAAAMockSignedCert",
+				signedKey: "ecdsa-sha2-nistp384-cert-v01@openssh.com AAAAMockSignedCert",
 			}
 			b := NewSSHBackend(signer, "ssh-client-signer")
 			cred, err := b.MintCredential(tt.resource, 2, 30*time.Minute, MintOptions{})
