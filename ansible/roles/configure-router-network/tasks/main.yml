@@ -25,6 +25,49 @@
     group: root
     mode: '0640'
 
+# Post-quantum key for the Mullvad tunnel. WireGuard's handshake is Curve25519
+# only (2026-12 NSA advisory: no longer trusted on its own). Mullvad's
+# mullvad-upgrade-tunnel negotiates a pre-shared key with the relay over
+# ML-KEM-1024 + Classic McEliece, inside the tunnel, each time it comes up.
+# https://mullvad.net/en/help/quantum-resistant-tunnels-with-wireguard
+#
+# The PostUp fails open: if the negotiation fails the tunnel stays up as it is
+# today and one error line goes to syslog (tag mullvad-pq). Nothing here
+# restarts the tunnel; the key is negotiated the next time it comes up, or at
+# once by running the command by hand. Check: `wg show <if> preshared-keys`.
+- name: Download mullvad-upgrade-tunnel
+  ansible.builtin.get_url:
+    url: "https://github.com/mullvad/wgephemeralpeer/releases/download/v{{ _mut_version }}/mullvad-upgrade-tunnel_v{{ _mut_version }}_linux_amd64.zip"
+    dest: "/usr/local/share/mullvad-upgrade-tunnel_v{{ _mut_version }}.zip"
+    checksum: "sha256:d042d986b673c6f2b9b48b5947f0da619e30f60b78874c26b3daec880735ed95"
+    mode: '0644'
+  vars:
+    _mut_version: "1.0.6"
+
+- name: Unpack mullvad-upgrade-tunnel
+  ansible.builtin.command:
+    cmd: python3 -m zipfile -e /usr/local/share/mullvad-upgrade-tunnel_v1.0.6.zip /usr/local/share/mullvad-upgrade-tunnel_v1.0.6
+    creates: /usr/local/share/mullvad-upgrade-tunnel_v1.0.6/mullvad-upgrade-tunnel
+
+- name: Install mullvad-upgrade-tunnel
+  ansible.builtin.copy:
+    src: /usr/local/share/mullvad-upgrade-tunnel_v1.0.6/mullvad-upgrade-tunnel
+    dest: /usr/local/sbin/mullvad-upgrade-tunnel
+    remote_src: true
+    owner: root
+    group: root
+    mode: '0755'
+  when: not ansible_check_mode
+
+- name: Negotiate a post-quantum pre-shared key when the Mullvad tunnel comes up
+  ansible.builtin.lineinfile:
+    path: "/etc/wireguard/{{ mullvad_interface_name }}.conf"
+    regexp: 'mullvad-upgrade-tunnel'
+    insertafter: '^\[Interface\]'
+    line: >-
+      PostUp = /usr/local/sbin/mullvad-upgrade-tunnel -wg-interface %i ||
+      logger -p daemon.err -t mullvad-pq "post-quantum key negotiation FAILED on %i, tunnel is up without it"
+
 - name: Make sure Mullvad is started and enabled
   service:
     name: "wg-quick@{{ mullvad_interface_name }}"
