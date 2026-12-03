@@ -3,6 +3,22 @@ set -euo pipefail
 
 echo "Starting SSL certificate renewal..."
 
+# The certificate key is ECDSA P-384, not certbot's default P-256 (2026-12 NSA
+# advisory: 256-bit curves are no longer trusted; P-384 is the accepted stopgap
+# until ML-DSA certificates can be issued). Let's Encrypt's ECDSA chain is
+# already P-384 end to end.
+#
+# certbot applies a new curve only when it next renews, and with
+# --keep-until-expiring that is up to 60 days away. So while the key on disk is
+# anything other than P-384, force one renewal. Once the P-384 key is in place
+# the check stops matching and runs are no-ops again.
+LIVE_KEY=/persistent_data/application/certs/nkontur.com/live/iot.lab.nkontur.com-0003/privkey.pem
+force_renewal=()
+if [ -e "$LIVE_KEY" ] && ! openssl pkey -in "$LIVE_KEY" -noout -text 2>/dev/null | grep -q 'secp384r1'; then
+  echo "Current certificate key is not P-384: forcing a renewal with a new P-384 key."
+  force_renewal=(--force-renewal)
+fi
+
 docker run --rm \
   -v /persistent_data/application/certs/nkontur.com:/etc/letsencrypt \
   -v /root/cron/credentials:/root/cloudflare.ini \
@@ -14,6 +30,9 @@ docker run --rm \
   --email konoahko@gmail.com \
   --agree-tos --no-eff-email \
   --keep-until-expiring \
+  --cert-name iot.lab.nkontur.com-0003 \
+  --key-type ecdsa --elliptic-curve secp384r1 \
+  "${force_renewal[@]}" \
   -d *.iot.lab.nkontur.com \
   -d *.lab.nkontur.com \
   -d nkontur.com \
