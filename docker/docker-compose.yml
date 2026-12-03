@@ -2366,6 +2366,9 @@ services:
       resources:
         limits:
           memory: 256M
+    environment:
+      # TLS key-exchange groups for the 8883 listener (docker/mqtt/openssl.cnf).
+      OPENSSL_CONF: /mosquitto/config/openssl.cnf
     volumes:
       - "{{ docker_persistent_data_path }}/mqtt/conf:/mosquitto/config"
       - mosquitto:/mosquitto/data

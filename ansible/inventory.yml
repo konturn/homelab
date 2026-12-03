@@ -365,6 +365,12 @@ all:
           owner: "1883"
           group: "1883"
           mode: "0600"
+        - src: "docker/mqtt/openssl.cnf"
+          dest: "{{ docker_persistent_data_path }}/mqtt/conf/openssl.cnf"
+          name: "mosquitto"
+          owner: "1883"
+          group: "1883"
+          mode: "0600"
         # lr4-broker (docs/litter-robot.md): runs as uid 1883, reads only.
         # The certificates and the bridge password come from Vault
         # (docker/lr4-broker).
