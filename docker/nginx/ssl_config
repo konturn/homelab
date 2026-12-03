@@ -9,7 +9,10 @@ ssl_prefer_server_ciphers on;
 ssl_session_tickets on;
 ssl_session_cache shared:SSL:10m;
 ssl_session_timeout 10m;
-ssl_ecdh_curve auto;
+# Key exchange: the X25519MLKEM768 hybrid first, P-384/P-521 for clients without
+# ML-KEM. Bare X25519 and P-256 are deliberately absent (2026-12 NSA advisory:
+# 256-bit curves are no longer trusted on their own). Needs OpenSSL >= 3.5.
+ssl_ecdh_curve X25519MLKEM768:secp384r1:secp521r1;
 keepalive_timeout   70;
 ssl_buffer_size 1400;
 ssl_dhparam /data/certs/nkontur.com/certificates/dhparams.pem;
