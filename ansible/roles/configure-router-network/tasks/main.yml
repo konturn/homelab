@@ -60,6 +60,9 @@
   when: not ansible_check_mode
 
 - name: Negotiate a post-quantum pre-shared key when the Mullvad tunnel comes up
+  # diff off: the line lands next to PrivateKey, and --diff would print its
+  # context into the job log.
+  diff: false
   ansible.builtin.lineinfile:
     path: "/etc/wireguard/{{ mullvad_interface_name }}.conf"
     regexp: 'mullvad-upgrade-tunnel'
