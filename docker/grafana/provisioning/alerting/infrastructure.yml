@@ -1113,6 +1113,51 @@ groups:
         labels:
           severity: warning
 
+      # Per-device ZFS error counters (zpool_device from zpool-health.sh,
+      # zpool status -p). A pool stays ONLINE while a member logs read,
+      # write or checksum errors, so zpool-unhealthy does not see them. On
+      # 2026-12-01 the monthly scrub found read errors on dev12 while mpool
+      # read ONLINE (healthy=1); only the SMART pending-sector rule saw the
+      # disk, and in phy13 (2026-11-08) its SMART had been clean. The
+      # counters stay set until zpool clear or replace, so this keeps firing
+      # until someone acts.
+      # Every leaf is written with zeros too, so no data means the collector
+      # broke (noDataState Alerting), not that the disks are clean.
+      - uid: zpool-device-errors
+        title: ZFS Device Errors
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 900, to: 0}
+            datasourceUid: influxdb
+            model:
+              query: |
+                from(bucket: "metrics")
+                  |> range(start: -15m)
+                  |> filter(fn: (r) => r._measurement == "zpool_device")
+                  |> filter(fn: (r) => r._field == "read_errors" or r._field == "write_errors" or r._field == "cksum_errors")
+                  |> last()
+                  |> group(columns: ["host", "pool", "device"])
+                  |> sum()
+                  |> map(fn: (r) => ({r with _value: float(v: r._value), _time: now()}))
+                  |> keep(columns: ["_time", "_value", "host", "pool", "device"])
+              refId: A
+          - refId: B
+            relativeTimeRange: {from: 0, to: 0}
+            datasourceUid: __expr__
+            model: {type: reduce, expression: A, reducer: max, refId: B, settings: {mode: dropNN}}
+          - refId: C
+            relativeTimeRange: {from: 0, to: 0}
+            datasourceUid: __expr__
+            model: {type: threshold, expression: B, refId: C, conditions: [{evaluator: {type: gt, params: [0]}}]}
+        noDataState: Alerting
+        execErrState: Error
+        for: 5m
+        annotations:
+          summary: "ZFS device {{ $labels.device }} in pool {{ $labels.pool }} on {{ $labels.host }} has {{ $values.B }} read/write/checksum errors. Run zpool status -v {{ $labels.pool }}; replace the disk or zpool clear once the cause is known."
+        labels:
+          severity: warning
+
       # -----------------------------------------------------------------
       # Counts systemd unit FAILURE EVENTS from the journal instead of
       # sampling unit state, because state is the wrong instrument class for
