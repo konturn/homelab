@@ -42,8 +42,10 @@
   ansible.builtin.apt:
     name: "{{ 'tailscale=' + tailscale_version if tailscale_version | length > 0 else 'tailscale' }}"
     state: present
+    # No cache_valid_time here: setting it forces update_cache=yes (apt module),
+    # which made this refresh the whole apt cache on every run and fail the
+    # deploy whenever any configured repository had a bad index.
     update_cache: "{{ _tailscale_repo is changed or _tailscale_pin is changed or tailscale_version | length > 0 }}"
-    cache_valid_time: 3600
 
 - name: Enable IP forwarding for Tailscale subnet routing
   ansible.posix.sysctl:
