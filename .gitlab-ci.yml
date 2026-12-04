@@ -1267,7 +1267,7 @@ macmini:deploy:
 # token: the role is bound to protected main of this project, 15-minute token.
 vault:configure:
   stage: deploy
-  image: alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+  image: alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
   environment: admin
   needs: []
   id_tokens:
@@ -1314,7 +1314,7 @@ vault:configure:
 
 vault:rotate-approles:
   stage: deploy
-  image: alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+  image: alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
   environment: admin
   needs:
     - job: router:deploy
@@ -1729,7 +1729,7 @@ ha-entities:test:
 vault:validate:
   extends: .interruptible
   stage: validate
-  image: alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+  image: alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
   needs: []
   id_tokens:
     VAULT_ID_TOKEN:
@@ -2999,7 +2999,7 @@ satellite-2:deploy-service:
 # (Maintainer project access token), so only main's copy of the job sees it.
 gitlab:settings:
   stage: deploy
-  image: alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+  image: alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
   needs: []
   # The event-router webhook token is read from Vault (JWT login, ci-deploy).
   id_tokens:
