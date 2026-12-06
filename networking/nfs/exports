@@ -1,4 +1,9 @@
 # Paperless consume folder for the scanner Pi. all_squash maps every client
 # user (including root) to the paperless container's PUID/PGID (1000), so
 # scans land owned the way paperless expects and the client gets no root.
-/mpool/nextcloud/paperless/consume {{ satellite_2_address }}(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=1000)
+# The folder is a subdirectory of the mpool/nextcloud dataset, so the export
+# uses subtree_check: nfsd then serves only file handles under this folder,
+# not the rest of the dataset. The scanner only creates files directly in it
+# (base/sane/scan.sh) and Paperless removes them server-side, so none of the
+# rename cases subtree_check handles badly arise here.
+/mpool/nextcloud/paperless/consume {{ satellite_2_address }}(rw,sync,subtree_check,all_squash,anonuid=1000,anongid=1000)
