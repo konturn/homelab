@@ -1862,7 +1862,7 @@ services:
   # needs `version:` in docker/frigate/config.yml updated (renovate.json).
   frigate:
     container_name: frigate
-    image: ghcr.io/blakeblackshear/frigate:0.18.4-tensorrt@sha256:dde27a9ade0b31466e1b9f35b6f41af5b46dde9dd5f36e3fedf87c9a10965974
+    image: ghcr.io/blakeblackshear/frigate:0.18.3-tensorrt@sha256:e1576bbceb8bfd4f954a9f67190bb350f99ff2398a1db75fb8b5241d31f3fd9b
     restart: unless-stopped
     security_opt:
       - no-new-privileges=true
