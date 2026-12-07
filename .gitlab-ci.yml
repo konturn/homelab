@@ -289,7 +289,7 @@ router:bootstrap:
 # Base ansible job with caching
 # =============================================================================
 .ansible:
-  image: willhallonline/ansible:2.21.6-alpine-3.22@sha256:365e3f45c6d93a11e9998225d489d92c5b3c8f388e921de74f9495053b0e086b
+  image: willhallonline/ansible:2.21.6-alpine-3.22@sha256:cd24d032f0aedf2f96bce79113219340de7dd15c8edfd62d824dbac1e4ff48c6
   before_script:
     - mkdir -p /cache/pip /cache/ansible-roles
     # willhallonline/ansible:latest now ships an externally-managed (PEP 668) python;
@@ -1909,7 +1909,7 @@ netgear:firmware:
     - .ansible
     - .netgear_vault
   image:
-    name: willhallonline/ansible:2.21.6-alpine-3.22@sha256:365e3f45c6d93a11e9998225d489d92c5b3c8f388e921de74f9495053b0e086b
+    name: willhallonline/ansible:2.21.6-alpine-3.22@sha256:cd24d032f0aedf2f96bce79113219340de7dd15c8edfd62d824dbac1e4ff48c6
     docker:
       user: root
   stage: deploy
@@ -2075,7 +2075,7 @@ aruba-iap:firmware-check:
   extends:
     - .ansible
     - .aruba_iap_live
-  image: willhallonline/ansible:2.21.6-alpine-3.22@sha256:365e3f45c6d93a11e9998225d489d92c5b3c8f388e921de74f9495053b0e086b
+  image: willhallonline/ansible:2.21.6-alpine-3.22@sha256:cd24d032f0aedf2f96bce79113219340de7dd15c8edfd62d824dbac1e4ff48c6
   stage: deploy
   needs: []
   variables:
@@ -2100,7 +2100,7 @@ aruba-iap:firmware:
     - .ansible
     - .aruba_iap_live
   image:
-    name: willhallonline/ansible:2.21.6-alpine-3.22@sha256:365e3f45c6d93a11e9998225d489d92c5b3c8f388e921de74f9495053b0e086b
+    name: willhallonline/ansible:2.21.6-alpine-3.22@sha256:cd24d032f0aedf2f96bce79113219340de7dd15c8edfd62d824dbac1e4ff48c6
     docker:
       user: root
   stage: deploy
@@ -2203,7 +2203,7 @@ aruba-s2500:drift:
 aruba-s2500:firmware:
   extends: .aruba_iap_live
   image:
-    name: willhallonline/ansible:2.21.6-alpine-3.22@sha256:365e3f45c6d93a11e9998225d489d92c5b3c8f388e921de74f9495053b0e086b
+    name: willhallonline/ansible:2.21.6-alpine-3.22@sha256:cd24d032f0aedf2f96bce79113219340de7dd15c8edfd62d824dbac1e4ff48c6
     docker:
       user: root
   stage: deploy
