@@ -545,6 +545,60 @@ groups:
         labels:
           severity: critical
 
+      # Frigate (docs/frigate.md) has no health check and is not in
+      # critical-service-down, so when its container stops nothing fires:
+      # on 2026-12-07 a recreate for a new image failed to start (NVIDIA
+      # driver/library mismatch) and the cameras went unrecorded for about
+      # 3 hours until the scheduled full-deploy failed on it. Staleness, as in
+      # event-router-down: telegraf writes docker_container_status only for
+      # running containers, so the newest exitcode sample of the last 7 days
+      # is turned into 1 when it is older than 5 minutes, else 0. The 7d
+      # lookback keeps it firing while the container stays gone.
+      - uid: frigate-not-running
+        title: Frigate Not Running
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 604800, to: 0}
+            datasourceUid: influxdb
+            model:
+              query: |
+                from(bucket: "metrics")
+                  |> range(start: -7d)
+                  |> filter(fn: (r) => r._measurement == "docker_container_status")
+                  |> filter(fn: (r) => r._field == "exitcode")
+                  |> filter(fn: (r) => r.container_name == "frigate")
+                  |> group(columns: ["container_name"])
+                  |> last()
+                  |> map(fn: (r) => ({
+                      container_name: r.container_name,
+                      _time: now(),
+                      _value: if int(v: now()) - int(v: r._time) > 300000000000 then 1.0 else 0.0,
+                    }))
+                  |> keep(columns: ["_time", "_value", "container_name"])
+              refId: A
+          - refId: B
+            relativeTimeRange: {from: 0, to: 0}
+            datasourceUid: __expr__
+            model: {type: reduce, expression: A, reducer: max, refId: B, settings: {mode: dropNN}}
+          - refId: C
+            relativeTimeRange: {from: 0, to: 0}
+            datasourceUid: __expr__
+            model: {type: threshold, expression: B, refId: C, conditions: [{evaluator: {type: gt, params: [0]}}]}
+        noDataState: OK
+        execErrState: Error
+        for: 10m
+        annotations:
+          summary: "Frigate is not running: cameras are not being recorded"
+          description: >-
+            The frigate container has not reported to telegraf for 5+ minutes
+            (stopped, removed or failing to start). Check:
+            docker ps -a --filter name=frigate; docker logs --tail 100 frigate.
+            A GPU start failure ("driver/library version mismatch") means the
+            NVIDIA userspace was upgraded without a reboot (issue #175).
+        labels:
+          severity: warning
+
   # =========================================================================
   # System Alerts
   # =========================================================================
