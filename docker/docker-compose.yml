@@ -929,7 +929,8 @@ services:
       - LETSENCRYPT_HOST=audioserve.nkontur.com
     command: /audiobooks
     volumes:
-      - /mpool/audioserve/audiobooks:/audiobooks
+      # Audioserve only reads the library.
+      - /mpool/audioserve/audiobooks:/audiobooks:ro
       - /mpool/audioserve/data:/data
     restart: unless-stopped
     healthcheck:
