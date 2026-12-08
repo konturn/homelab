@@ -2419,6 +2419,8 @@ services:
     cap_drop:
       - ALL
     image: "gitlab-registry.lab.nkontur.com:443/root/homelab/amcrest2mqtt:latest"
+    # Outbound connections only; the wrapper writes just /tmp. No root needed.
+    user: "65534:65534"
     depends_on:
       mosquitto:
         condition: service_healthy
