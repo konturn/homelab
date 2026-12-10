@@ -164,7 +164,7 @@ networks:
 # AirPlay 2 receivers (shairport-sync), one per Snapcast zone: docs/AUDIO.md.
 # The services below differ only in name, address, MAC and config directory.
 x-airplay: &airplay
-  image: mikebrady/shairport-sync:5.5.2@sha256:bed60f067bd328034ee772a597f2d2ff9f1d4d2fe95c84b8e10ff86208fa9046
+  image: mikebrady/shairport-sync:5.8.2@sha256:f1529bbaada3cadfb4138200689f738b34be2a5ca8eb8493e1288a8c65b11b35
   restart: unless-stopped
   # Reaps the per-session nc that the play hooks start (docker/airplay/feed.sh).
   init: true
