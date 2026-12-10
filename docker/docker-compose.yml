@@ -1760,7 +1760,7 @@ services:
       - "443:8080"
     networks:
       internal:
-    image: jgraph/drawio:32.8.3@sha256:e894230c60baa69c5a39d37a38481115252853f031966b358fc2daa3a010de1c
+    image: jgraph/drawio:32.8.3@sha256:5a022a7a46622e2affee26a7c3128b91dd380cd8b1b5934a94e3195f590a18ba
     restart: unless-stopped
     # Memory right-sized (March 2026 audit): 7-day peak 158MB, avg 140MB.
     # 768M was 5x peak. 384M gives 2.4x headroom over peak.
