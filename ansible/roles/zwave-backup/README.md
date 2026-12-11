@@ -8,7 +8,9 @@ Router side of the Z-Wave store backup. `zwave-backup.timer` (02:15, before
 2. over SSH as root (router to Pi, so no IoT-to-router access is needed),
    tars the `zwave-config` Docker volume (zwave-js-ui's `store/`, including
    `store/backups/`, excluding `logs/` and `.config-db/`) to
-   `/persistent_data/application/zwave-backup/zwave-store-<ts>.tar.gz`;
+   `/persistent_data/application/zwave-backup/zwave-store-<ts>.tar.gz`,
+   capped at `zwave_backup_max_bytes` (2 GiB; a larger stream fails the run
+   so it cannot fill `/persistent_data`);
 3. checks the archive lists `./settings.json`, keeps the newest 7, and
    writes `last_success` and `last_ok` under `/var/lib/zwave-backup/`.
 
