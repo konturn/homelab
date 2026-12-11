@@ -290,9 +290,16 @@ case "$1" in
   ps) svc=$(sed -nE 's/.*com[.]docker[.]compose[.]service=([^ ]+).*/\1/p' <<<"$*")
       if [ -f "$STUB_DIR/cid_$svc" ]; then cat "$STUB_DIR/cid_$svc"; else cat "$STUB_DIR/cid"; fi ;;
   pull) exit 0 ;;
+  # Stopping the service unbinds a bind-opts volume from its _data mountpoint
+  # (as dockerd does): the symlink named in $STUB_DIR/unbind becomes an empty dir.
   stop) cid="${*: -1}"
         if [ -f "$STUB_DIR/state_$cid" ]; then echo stopped > "$STUB_DIR/state_$cid"
-        else echo stopped > "$STUB_DIR/state"; fi ;;
+        else echo stopped > "$STUB_DIR/state"
+             if [ -f "$STUB_DIR/unbind" ]; then mp=$(cat "$STUB_DIR/unbind")
+               if [ -L "$mp" ]; then rm "$mp"; mkdir "$mp"; fi; fi
+        fi ;;
+  # volume inspect -f TMPL NAME: "o|device" from $STUB_DIR/volume_NAME
+  volume) cat "$STUB_DIR/volume_${*: -1}" 2>/dev/null || echo "|" ;;
   run) echo "$STUB_IMAGE_SCHEMA" ;;
   # exec -i: a database restore (stdin is saved); exec: a dump (prints $STUB_DIR/dump)
   exec) if [ "$2" = -i ]; then cat > "$STUB_DIR/loaded"; else cat "$STUB_DIR/dump"; fi ;;
@@ -300,7 +307,10 @@ case "$1" in
     tmpl="$3"
     case "$tmpl" in
       *Mounts*) dest=$(sed -E 's/.*Destination "([^"]+)".*/\1/' <<<"$tmpl")
-                cat "$STUB_DIR/mount$(tr / _ <<<"$dest")" ;;
+                case "$tmpl" in
+                  *.Name*) cat "$STUB_DIR/volname$(tr / _ <<<"$dest")" 2>/dev/null; true ;;
+                  *) cat "$STUB_DIR/mount$(tr / _ <<<"$dest")" ;;
+                esac ;;
       *State.Running*) f="$STUB_DIR/state"; [ ! -f "$STUB_DIR/state_$4" ] || f="$STUB_DIR/state_$4"
                        [ "$(cat "$f")" = running ] && echo true || echo false ;;
       *State.Restarting*) echo false ;;
@@ -668,6 +678,34 @@ class ScriptTests(unittest.TestCase):
         self.assertFalse((app / "js" / "core" / "extra.js").exists())
         self.assertTrue((app / "preview" / "1" / "512.png").exists())     # previews left alone
         self.assertTrue((app.parent / "alice" / "files" / "new.txt").exists())
+
+    def test_nc_bind_opts_volume_resolves_to_device(self):
+        # Production layout: /data is the named volume `nextcloud` (driver_opts
+        # type=none, o=bind, device=/mpool/nextcloud/nextcloud). docker reports
+        # its .../_data mountpoint as the Source, which is empty once Nextcloud
+        # is stopped. The backup and the restore must use the device.
+        html, app = self.nc_setup()
+        data = app.parent
+        mp = self.tmp / "volumes" / "docker_nextcloud" / "_data"
+        mp.parent.mkdir(parents=True)
+        mp.symlink_to(data)
+        self.mount("/data", mp)
+        (self.stub / "volname_data").write_text("docker_nextcloud\n")
+        (self.stub / "volume_docker_nextcloud").write_text(f"bind|{data}\n")
+        (self.stub / "unbind").write_text(f"{mp}\n")
+        d = self.root / "nextcloud" / "20261211T023431Z-35.0.3-apache-to-35.0.4-apache"
+        self.nc("backup", d, "--new-image", "nextcloud:35.0.4-apache")
+        self.assertTrue((d / "COMPLETE").exists())
+        self.assertTrue((d / "appdata" / "js" / "core" / "merged.js").exists())
+        self.assertTrue(mp.is_dir() and not mp.is_symlink() and not any(mp.iterdir()))   # unbound
+
+        (self.stub / "state").write_text("running\n")         # started again: bound again
+        mp.rmdir()
+        mp.symlink_to(data)
+        (app / "js" / "core" / "merged.js").write_text("new js")
+        self.nc("restore", d)
+        self.assertEqual((app / "js" / "core" / "merged.js").read_text(), "old js")
+        self.assertFalse(any(mp.iterdir()))           # nothing restored into the bare mountpoint
 
     def test_nc_truncated_dump_refused(self):
         self.nc_setup()
