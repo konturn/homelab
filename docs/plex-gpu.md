@@ -55,3 +55,16 @@ nvidia-smi dmon -s u            # enc/dec utilisation while transcoding
 ```
 
 The Plex dashboard (or `/status/sessions`) shows "(hw)" on the transcode.
+
+## Driver upgrades
+
+The driver is not held, so unattended-upgrades can upgrade the userspace
+packages while the old kernel module stays loaded. Until the next reboot,
+`nvidia-smi` fails with exit 18 and the kernel logs
+`NVRM: API mismatch: the client ... has the version X, but this kernel module
+has the version Y`. Containers already running keep their libraries; a GPU
+container recreated in that window (an image update, a compose change) gets
+the new libraries against the old module, so expect it to lose the GPU.
+
+The `gpu-metrics-stale` alert fires when telegraf's `nvidia_smi` measurement
+stops, which is how this shows up. The fix is a reboot of the router.

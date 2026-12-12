@@ -2119,6 +2119,54 @@ groups:
         labels:
           severity: warning
 
+      # The router's NVIDIA GPU (Quadro P5000: plex NVENC, frigate TensorRT,
+      # ollama) is sampled by telegraf [[inputs.nvidia_smi]] every 10s. When
+      # nvidia-smi fails, telegraf logs an error and writes nothing, so the
+      # measurement just goes quiet. On 2026-12-02 11:12Z unattended-upgrades
+      # moved the userspace driver to a version the loaded kernel module does
+      # not match ("NVRM: API mismatch", nvidia-smi exit 18). nvidia_smi was
+      # silent for two days and nothing fired. Running GPU containers keep the
+      # libraries they started with; a recreated one gets the new userspace
+      # against the old module, so expect it to lose the GPU until a reboot.
+      # No data at all for 24h also fires.
+      - uid: gpu-metrics-stale
+        title: GPU Metrics Not Updating
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 86400, to: 0}
+            datasourceUid: influxdb
+            model:
+              query: |
+                from(bucket: "metrics")
+                  |> range(start: -24h)
+                  |> filter(fn: (r) => r._measurement == "nvidia_smi")
+                  |> filter(fn: (r) => r._field == "temperature_gpu")
+                  |> last()
+                  |> map(fn: (r) => ({
+                      host: r.host,
+                      _time: now(),
+                      _value: float(v: int(v: now()) - int(v: r._time)) / 1000000000.0,
+                    }))
+                  |> keep(columns: ["_time", "_value", "host"])
+              refId: A
+          - refId: B
+            relativeTimeRange: {from: 0, to: 0}
+            datasourceUid: __expr__
+            model: {type: reduce, expression: A, reducer: max, refId: B, settings: {mode: dropNN}}
+          - refId: C
+            relativeTimeRange: {from: 0, to: 0}
+            datasourceUid: __expr__
+            model: {type: threshold, expression: B, refId: C, conditions: [{evaluator: {type: gt, params: [300]}}]}
+        noDataState: Alerting
+        execErrState: KeepLast
+        for: 10m
+        annotations:
+          summary: "No GPU (nvidia_smi) metrics from {{ $labels.host }} for {{ $values.B }} s"
+          description: "Run `nvidia-smi` on the router and check `journalctl -k | grep NVRM`. An \"API mismatch\" means the driver packages were upgraded without a reboot: GPU containers (plex, frigate, ollama) keep working until they are recreated, and a recreated one is expected to lose the GPU. Reboot, or recreate nothing on the GPU until then. docs/plex-gpu.md."
+        labels:
+          severity: warning
+
   # =========================================================================
   # Backup Alerts
   # =========================================================================
