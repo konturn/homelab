@@ -90,6 +90,8 @@ Exception: excel-vm (`excel_vm_address`, VLAN 3) routes via WAN for client M365 
 
 Exception: Home Assistant (`homeassistant_ip`, VLAN 3) reaches a short list of vehicle-service hosts via WAN; see [WAN bypass for Home Assistant](#wan-bypass-for-home-assistant). The rest of its traffic stays on Mullvad.
 
+Exception: snapserver (`snapserver_address`, IoT VLAN) routes via WAN. Spotify answers the Mullvad exit with 403 Forbidden at `clienttoken.spotify.com`, the first request a Spotify Connect device makes, so no phone could connect to the librespot zones (2026-12-12). Spotify is its only internet use and phones already reach Spotify from the home address, so the whole host skips the Mullvad mark (mangle `RETURN`); and a FORWARD rule lets it out the WAN interface (IoT traffic is not covered by the general VLAN-to-internet rule).
+
 ### WAN bypass for Home Assistant
 
 **Why:** the connected-vehicle services used by the `toyota_connected` integration (Toyota, Lexus and Subaru/Solterra share one platform) reject VPN egress: the ForgeRock sign-in endpoint answers `403` from Mullvad exits and `200` from the home WAN address. Home Assistant cannot sign in through Mullvad.
