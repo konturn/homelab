@@ -86,6 +86,54 @@
             name: configure-homelab-services
             tasks_from: render_compose
 
+        # A GPU container starts through the NVIDIA prestart hook
+        # (nvidia-container-cli). If the loaded kernel module and the userspace
+        # driver differ (an unattended driver upgrade without a reboot), every
+        # new GPU container fails to start, and the rollback fails the same way
+        # because it recreates the container too. On 2026-12-07 a frigate patch
+        # update hit this and frigate stayed down for hours, while the old
+        # container had been running fine. Checked before anything is stopped
+        # or recreated, so a refusal leaves the running containers as they are.
+        - name: GPU - list target services that reserve an NVIDIA device
+          ansible.builtin.shell:
+            cmd: |
+              set -euo pipefail
+              cd {{ docker_compose_dest_path | quote }}
+              docker compose -p {{ automerge_project | quote }}{% for f in docker_compose_file_names %} -f {{ f | trim | quote }}{% endfor %} config --format json \
+                | python3 -c '
+              import json, sys
+              want = set(sys.argv[1:])
+              for name, svc in sorted(json.load(sys.stdin)["services"].items()):
+                  devs = (((svc.get("deploy") or {}).get("resources") or {}).get("reservations") or {}).get("devices") or []
+                  if name in want and (svc.get("gpus") or svc.get("runtime") == "nvidia"
+                                       or any(d.get("driver") == "nvidia" or "gpu" in (d.get("capabilities") or []) for d in devs)):
+                      print(name)
+              ' {{ automerge_services | map('quote') | join(' ') }}
+            executable: /bin/bash
+          register: automerge_gpu_services
+          changed_when: false
+          when: automerge_services | length > 0
+
+        - name: GPU - check that a new GPU container can start
+          ansible.builtin.command:
+            cmd: nvidia-container-cli info
+          register: automerge_gpu_check
+          changed_when: false
+          failed_when: false
+          when: automerge_gpu_services.stdout_lines | default([]) | length > 0
+
+        - name: GPU - refuse to recreate GPU services the NVIDIA stack cannot start
+          ansible.builtin.assert:
+            that:
+              - automerge_gpu_check.rc | default(1) == 0
+            fail_msg: >-
+              nvidia-container-cli cannot initialise
+              ({{ (automerge_gpu_check.stderr | default('') ~ ' ' ~ automerge_gpu_check.msg | default('')) | trim | truncate(300) }}),
+              so {{ automerge_gpu_services.stdout_lines | join(', ') }} would not start again; nothing was
+              recreated. A driver/library version mismatch means the kernel module is older than the
+              userspace driver: reboot the host, then re-run this job.
+          when: automerge_gpu_services.stdout_lines | default([]) | length > 0
+
         # A new Nextcloud version upgrades the installed code and database on
         # start, which rolling back the image cannot undo. Without a
         # pre-upgrade backup (a same-tag digest refresh) the packaged version

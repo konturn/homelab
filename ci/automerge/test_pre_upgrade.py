@@ -214,6 +214,20 @@ class PlaybookOrderTests(unittest.TestCase):
         self.assertIn('[ "$want" = "$have" ]', cmd)   # otherwise the version must not change
         self.assertIn("cut -d. -f1,2", cmd)          # and never across a minor
 
+    def test_gpu_check_before_anything_changes(self):
+        names = ("GPU - list target services that reserve an NVIDIA device",
+                 "GPU - check that a new GPU container can start",
+                 "GPU - refuse to recreate GPU services the NVIDIA stack cannot start")
+        idx = [self.index(self.block, n) for n in names]
+        self.assertEqual(idx, sorted(idx))
+        self.assertLess(self.index(self.block, "Render post-merge compose file"), idx[0])
+        self.assertLess(idx[-1], self.index(self.block, "Pre-upgrade backup"))
+        self.assertLess(idx[-1], self.index(self.block, "Mark the upgrade as started"))
+        for i in (idx[0], idx[2]):
+            self.assertNotIn("ignore_errors", self.block[i])
+        self.assertIn("nvidia-container-cli", self.block[idx[1]]["ansible.builtin.command"]["cmd"])
+        self.assertIn('"nvidia"', self.block[idx[0]]["ansible.builtin.shell"]["cmd"])
+
     def test_prune_does_not_fail_the_deploy(self):
         t = self.block[self.index(self.block, "Prune old pre-upgrade backups")]
         self.assertTrue(t["ignore_errors"])

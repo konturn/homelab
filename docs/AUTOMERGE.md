@@ -483,7 +483,11 @@ in its host's resource group (`deploy-router`, `deploy-zwave`,
    run the manual `<host>:deploy` if a full deploy is wanted.
 2. `ansible/service-update.yml` (play host from the plan) fetches secrets,
    renders the host's compose files with the same task as the full deploy
-   (`configure-homelab-services` `render_compose.yml`), takes the
+   (`configure-homelab-services` `render_compose.yml`), refuses (before
+   anything is stopped) to recreate a service that reserves an NVIDIA device
+   unless `nvidia-container-cli info` succeeds on the host (a kernel module
+   older than the userspace driver stops every new GPU container, the
+   rollback's included), takes the
    [pre-upgrade backup](#pre-upgrade-backups) of a version update of Home
    Assistant or InfluxDB, then pulls and recreates **only** the changed
    services in that host's compose project (`dependencies: false`, no orphan
