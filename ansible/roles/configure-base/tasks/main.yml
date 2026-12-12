@@ -523,6 +523,25 @@
     sysctl_file: /etc/sysctl.d/60-inotify.conf
     sysctl_set: true
 
+# Hugepages: only GitLab's bundled Postgres uses them (shared_buffers = 1GB in
+# docker/gitlab/gitlab.rb, about 580 2 MiB pages incl. overhead). 640 leaves
+# headroom; past that Postgres (huge_pages = try) falls back to normal pages.
+# This replaces a hand-set vm.nr_hugepages=4150 in /etc/sysctl.conf that kept
+# ~7 GiB reserved and idle (issue #178). Lowering the count frees only free
+# pages, so applying it live does not touch Postgres.
+- name: Drop the hand-set hugepage reservation from /etc/sysctl.conf
+  ansible.builtin.lineinfile:
+    path: /etc/sysctl.conf
+    regexp: '^vm\.nr_hugepages\s*='
+    state: absent
+
+- name: Size the 2 MiB hugepage pool for Postgres
+  ansible.posix.sysctl:
+    name: vm.nr_hugepages
+    value: '640'
+    sysctl_file: /etc/sysctl.d/80-hugepages.conf
+    sysctl_set: true
+
 - name: udev rule for sound cards
   ansible.builtin.copy:
     src: "{{ lookup('env', 'CI_PROJECT_DIR') + '/base/udev/85-my-usb-audio.rules' }}"
