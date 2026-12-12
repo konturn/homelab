@@ -399,6 +399,15 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(automerge.ci_watch_verdict({"status": "failed"}, jobs, self.users),
                          ("unrelated", ["other"]))
 
+    def test_watch_ignores_outdated_deploys(self):
+        # GitLab fails an older pipeline's deploy as outdated once a newer
+        # pipeline has deployed; that is not the merged change failing.
+        jobs = [{"name": u, "status": "failed", "failure_reason": "failed_outdated_deployment_job"}
+                for u in self.users]
+        self.assertEqual(automerge.ci_watch_verdict({"status": "failed"}, jobs, self.users), ("passed", []))
+        jobs[0]["failure_reason"] = "script_failure"
+        self.assertEqual(automerge.ci_watch_verdict({"status": "failed"}, jobs, self.users)[0], "revert")
+
     def test_canceled(self):
         self.assertEqual(automerge.ci_watch_verdict({"status": "canceled"}, [], self.users)[0], "unverified")
 

@@ -857,6 +857,9 @@ def do_merge(gl: GitLab, mr: dict, v: policy.Verdict) -> bool:
 PIPELINE_DONE = ("success", "failed", "canceled", "skipped", "manual")
 
 
+OUTDATED_DEPLOY = "failed_outdated_deployment_job"
+
+
 def ci_watch_verdict(pipeline: Optional[dict], jobs: List[dict], users: List[str]) -> Tuple[str, List[str]]:
     """Decide on a merged CI image MR from its main pipeline. Returns
     (outcome, jobs): 'pending' (no finished pipeline yet), 'passed', 'revert'
@@ -864,7 +867,10 @@ def ci_watch_verdict(pipeline: Optional[dict], jobs: List[dict], users: List[str
     failed) or 'unverified' (canceled/skipped)."""
     if not pipeline or pipeline.get("status") not in PIPELINE_DONE:
         return "pending", []
-    failed = sorted({j["name"] for j in jobs if j.get("status") == "failed" and not j.get("allow_failure")})
+    # failed_outdated_deployment_job: GitLab refused an older pipeline's deploy
+    # because a newer one had already deployed. Superseded, like a canceled job.
+    failed = sorted({j["name"] for j in jobs if j.get("status") == "failed" and not j.get("allow_failure")
+                     and j.get("failure_reason") != OUTDATED_DEPLOY})
     hits = [j for j in failed if j in set(users)]
     if hits:
         return "revert", hits
