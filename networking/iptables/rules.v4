@@ -161,6 +161,12 @@ COMMIT
 -A IOT-DNS -s {{ satellite_2_address }}/32 -j RETURN
 -A IOT-DNS -j ACCEPT
 
+# snapserver (librespot, Spotify Connect) routes via WAN: Spotify answers the
+# Mullvad exit with 403 Forbidden at clienttoken, so no device could connect.
+# Only snapserver's address skips the mark; the rest of the IoT VLAN stays on
+# Mullvad (docs/FIREWALL.md).
+-A PREROUTING -s {{ snapserver_address }}/32 ! -d 10.0.0.0/8 -j RETURN
+
 # Mark IoT VLAN (10.6.x.x) internet-bound traffic  
 # Purpose: Policy routing for IoT network outbound traffic
 -A PREROUTING ! -d 10.0.0.0/8 -i vlan6-shim -j MARK --set-xmark 0x1/0xffffffff
