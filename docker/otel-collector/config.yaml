@@ -44,13 +44,13 @@ processors:
     metric_statements:
       - keep_keys(resource.attributes, ["service.name"])
 
+  # OTTL form: a metric is dropped when the condition is true, so this keeps
+  # only the names below. The legacy include/match_type syntax was removed in
+  # collector-contrib 0.167.0 and made the collector exit at startup.
   filter/tempo:
     metrics:
-      include:
-        match_type: regexp
-        metric_names:
-          - ^tempodb_blocklist_(poll_errors_total|length)$
-          - ^tempodb_(compaction|retention)_errors_total$
+      metric:
+        - not IsMatch(metric.name, "^tempodb_(blocklist_(poll_errors_total|length)|(compaction|retention)_errors_total)$")
 
 connectors:
   # Spans received per service.name -> InfluxDB measurement
