@@ -13,4 +13,7 @@ EXPOSE 6080
 ENV VNCSERVER=localhost
 ENV VNCPORT=5900
 
+# websockify listens on 6080 and only reads /opt/novnc, so it needs no root.
+USER 65534:65534
+
 CMD websockify --web=/opt/novnc 6080 ${VNCSERVER}:${VNCPORT}
