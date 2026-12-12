@@ -948,6 +948,15 @@ def watch_one(gl: GitLab, allow: dict, mr: dict, label: str) -> bool:
         gl.write("PUT", f"projects/{PROJECT}/merge_requests/{iid}", {"remove_labels": label})
         return False
     outcome, which = ci_watch_verdict(pipe, jobs, users)
+    if label == LABEL_DEP_WATCH and outcome == "revert":
+        # A failed host deploy is the dependency's fault only if that deploy
+        # was passing before the merge (2026-12: a GPU driver mismatch broke
+        # every router:deploy and four unrelated updates were rolled back).
+        deploys = [j for j in which if j.endswith(":deploy")]
+        old = preexisting_failures(deploys, prior_main_jobs(gl, pipe)) if deploys else []
+        if old:
+            rest = [j for j in which if j not in old]
+            outcome, which = ("revert", rest) if rest else ("preexisting", old)
     if label == LABEL_RUNNER_WATCH and outcome in ("passed", "unrelated"):
         problem = runner_canary_problem(gl, jobs, changes)
         if problem:
@@ -975,12 +984,40 @@ def watch_one(gl: GitLab, allow: dict, mr: dict, label: str) -> bool:
                 f"{', '.join(which)} ({url}).",
                 "unrelated": f"Main pipeline of the merge failed only in jobs that do not {affected}: "
                              f"{', '.join(which)} ({url}). Not reverted.",
+                "preexisting": f"Main pipeline of the merge failed in {', '.join(which)} ({url}), which was "
+                               "already failing on main before this merge. Not reverted; that failure "
+                               "needs its own fix.",
                 "unverified": f"Main pipeline of the merge was {pipe.get('status')} ({url}); "
                               "the change was not verified there"
                               + (f": {'; '.join(which)}." if which else ".")}[outcome]
         gl.write("POST", f"projects/{PROJECT}/merge_requests/{iid}/notes", {"body": text})
     gl.write("PUT", f"projects/{PROJECT}/merge_requests/{iid}", {"remove_labels": label})
     return False
+
+
+def preexisting_failures(names: List[str], history: List[List[dict]]) -> List[str]:
+    """The jobs in `names` whose most recent finished run before the merge
+    failed. `history` holds the jobs of earlier main pipelines, newest first.
+    A host deploy that was already failing (one broken service fails the
+    whole `router:deploy`) says nothing about the dependency merged after it."""
+    out = []
+    for name in names:
+        for jobs in history:
+            st = next((j.get("status") for j in jobs if j["name"] == name
+                       and j.get("status") in ("success", "failed")), None)
+            if st:
+                if st == "failed":
+                    out.append(name)
+                break
+    return sorted(out)
+
+
+def prior_main_jobs(gl: "GitLab", pipe: dict, limit: int = 15) -> List[List[dict]]:
+    """Jobs of the main pipelines that ran before `pipe`, newest first."""
+    pipes = gl.get(f"projects/{PROJECT}/pipelines", ref="main", order_by="id", sort="desc",
+                   per_page=50) or []
+    earlier = [q for q in pipes if q["id"] < pipe["id"] and q.get("status") in PIPELINE_DONE][:limit]
+    return [gl.get_all(f"projects/{PROJECT}/pipelines/{q['id']}/jobs") for q in earlier]
 
 
 def dep_watch_jobs(required_jobs: List[str], jobs: List[dict]) -> List[str]:

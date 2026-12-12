@@ -443,6 +443,18 @@ class SweepTests(unittest.TestCase):
         self.assertEqual(automerge.dep_watch_jobs(["novnc:build-check"], jobs),
                          ["novnc:build", "router:deploy", "zwave:deploy"])
 
+    def test_preexisting_failures(self):
+        ok = {"name": "router:deploy", "status": "success"}
+        bad = {"name": "router:deploy", "status": "failed"}
+        skipped = {"name": "router:deploy", "status": "skipped"}
+        f = automerge.preexisting_failures
+        self.assertEqual(f(["router:deploy"], [[bad], [ok]]), ["router:deploy"])   # failing just before
+        self.assertEqual(f(["router:deploy"], [[ok], [bad]]), [])                  # passing just before
+        self.assertEqual(f(["router:deploy"], [[skipped], [bad]]), ["router:deploy"])  # newest *finished* run
+        self.assertEqual(f(["router:deploy"], [[], []]), [])                        # never ran: blame the merge
+        self.assertEqual(f(["router:deploy", "zwave:deploy"], [[bad, {"name": "zwave:deploy", "status": "success"}]]),
+                         ["router:deploy"])
+
     def test_revert_text(self):
         head = edit(DOCKERFILE, f"python:3.12.14-slim@{D1}", f"python:3.12.14-slim@{D2}")
         r = policy.dependency_changes([NOVNC], {NOVNC: (DOCKERFILE, head)}, ALLOW, CI_TEXT)
