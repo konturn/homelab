@@ -879,9 +879,22 @@ class ImageClassProperties(unittest.TestCase):
         check_image_semantics(self, base, head, v.changes)
         info = policy.compose_service_info(head)
         binfo = policy.compose_service_info(base)
+        oob = policy.oob_config(ALLOW)
         for c in v.changes:
-            self.assertNotIn(c.service, DENIED_SERVICES, "denylisted service eligible")
-            self.assertNotIn(c.new.name, DENIED_IMAGES, "denylisted image eligible")
+            if v.oob:
+                # The out-of-band class is the one path for a denylisted service:
+                # a digest or patch bump of its own image, by an oob author.
+                s = oob["services"].get(c.service)
+                self.assertIsNotNone(s, "oob class for a service outside oob.services")
+                self.assertIn(author, oob["authors"])
+                self.assertEqual(v.oob_service, c.service)
+                self.assertIn(c.new.name, s["images"])
+                self.assertEqual(c.old.name, c.new.name)
+                self.assertIn(c.kind, s["updates"])
+                self.assertFalse(v.deploy_jobs, "oob class deploys from CI")
+            else:
+                self.assertNotIn(c.service, DENIED_SERVICES, "denylisted service eligible")
+                self.assertNotIn(c.new.name, DENIED_IMAGES, "denylisted image eligible")
             for i in (info, binfo):
                 self.assertFalse((i.get(c.service) or policy.ServiceInfo()).profiles, "profile-only service")
 
