@@ -280,6 +280,60 @@ groups:
         labels:
           severity: critical
 
+      # Filesystem and block-layer errors in the kernel journal. Nothing else
+      # watches for them: zpool_device covers ZFS members, Disk Vanished
+      # covers a disk that leaves the bus, SMART covers what the drive itself
+      # admits. An ext4 that logs errors on a disk that stays present (bad
+      # sectors, a flaky cable, a half-dead mapper) is caught by none of them.
+      #
+      # /persistent_data is a single ext4 SSD with no redundancy (docs/backups.md),
+      # and the 2026-11-05 drop left its old mapper open: the kernel has logged
+      # "EXT4-fs (...): error count since last fsck: 5" for it every day since,
+      # unnoticed for a month.
+      #
+      # Matches the lines the kernel prints at the moment of an error, not the
+      # daily "error count since last fsck" reminder (that repeats until fsck and
+      # would keep the rule firing). "Buffer I/O error" is left out on purpose: on
+      # a live disk it follows an "I/O error, dev" line, which is matched; on its
+      # own it is what the stale mapper above produces a few times a day until the
+      # next reboot.
+      #
+      # Tested 2026-12-06 against Loki: fires on 2026-11-05 14:30-14:45Z (the
+      # dx_probe "error -5 reading directory block" warnings), and no
+      # 15-minute window matched from 2026-11-07 10:00Z to 2026-12-06 09:00Z.
+      #
+      # Blind to a total /persistent_data loss: Loki stores there, and its
+      # 2026-11-05 08:30-14:00Z ingest gap is that. The dead-man check and
+      # Loki Datasource Unreachable cover that case.
+      - uid: kernel-filesystem-errors
+        title: Kernel Filesystem or Block I/O Errors
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 900, to: 0}
+            datasourceUid: loki
+            model:
+              queryType: instant
+              expr: 'sum by (host) (count_over_time({job="systemd-journal", syslog_identifier="kernel"} |~ `EXT4-fs (error|warning)|Remounting filesystem read-only|Aborting journal|I/O error, dev ` [15m]))'
+              refId: A
+          - refId: B
+            relativeTimeRange: {from: 0, to: 0}
+            datasourceUid: __expr__
+            model: {type: reduce, expression: A, reducer: max, refId: B, settings: {mode: replaceNN, replaceWithValue: 0}}
+          - refId: C
+            relativeTimeRange: {from: 0, to: 0}
+            datasourceUid: __expr__
+            model: {type: threshold, expression: B, refId: C, conditions: [{evaluator: {type: gt, params: [0]}}]}
+        noDataState: OK
+        execErrState: KeepLast
+        # for: 0s, as kernel-oom-kill: a journal line is an instant, not a state.
+        for: 0s
+        annotations:
+          summary: "Kernel filesystem or block I/O errors on {{ $labels.host }}"
+          description: "Which device and what: journalctl -k --since '20 minutes ago' | grep -E 'EXT4-fs|I/O error|read-only'. Map dm-N to its mapper with ls -l /dev/mapper. If it is /persistent_data (no redundancy), check that the night's restic backup finished before anything else, then SMART on the 870 EVO (inventory/hardware.yml)."
+        labels:
+          severity: critical
+
       # The pids-controller counterpart of kernel-oom-kill. When a cgroup hits
       # its task limit (systemd TasksMax, or a container's pids_limit) the
       # kernel refuses fork/clone and logs this line, naming the cgroup.
