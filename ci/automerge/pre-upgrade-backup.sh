@@ -80,7 +80,24 @@ container() { # [service]: defaults to --service
     --filter "label=com.docker.compose.service=${1:-$SERVICE}" | head -n 1
 }
 
-mount_source() { # container destination
+mount_source() { # container destination: the host path behind the mount
+  # A local volume with driver_opts type=none, o=bind (compose's `nextcloud`
+  # volume, mounted at /data) is bound onto its .../_data mountpoint only while
+  # a container uses it. Once the container stops, .Source is an empty
+  # directory, so a copy made after stop_container finds nothing there (the
+  # first live Nextcloud backup, 2026-12-11, failed this way) and a restore
+  # writes where the container can't see it. Such a volume resolves to its
+  # device, the directory that actually holds the data.
+  local name opts
+  name=$(docker inspect -f "{{range .Mounts}}{{if eq .Destination \"$2\"}}{{.Name}}{{end}}{{end}}" "$1")
+  if [ -n "$name" ]; then
+    opts=$(docker volume inspect -f '{{index .Options "o"}}|{{index .Options "device"}}' "$name") \
+      || die "cannot inspect volume $name (mounted at $2)" >&2   # inside $(...): stdout is captured
+    if [[ ",${opts%%|*}," == *,bind,* ]] && [ -n "${opts#*|}" ]; then
+      echo "${opts#*|}"
+      return
+    fi
+  fi
   docker inspect -f "{{range .Mounts}}{{if eq .Destination \"$2\"}}{{.Source}}{{end}}{{end}}" "$1"
 }
 
