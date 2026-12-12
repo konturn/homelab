@@ -1,5 +1,5 @@
 # Halloween mode: the switch and effect picker for the seasonal light
-# effects, and a combined blocker for the motion-lighting automations.
+# effects, and the combined blockers for the motion-lighting automations.
 #
 # Templated by Ansible (docker_config) to /config/packages/ like the other
 # packages; Home Assistant templates are inside raw blocks so Ansible leaves
@@ -28,12 +28,22 @@ input_select:
 
 template:
   - binary_sensor:
-      # On while night mode or Halloween mode is on. The motion-lighting
-      # blueprints take a single blocker entity; this lets them stay out of
-      # the way in either mode.
+      # On while night mode, Halloween mode or moody mode is on. The
+      # motion-lighting blueprints take a single blocker entity; this lets
+      # them stay out of the way in any of these modes. moody_mode is the
+      # input_boolean the Moody scene turns on (HA config repo).
       - name: "Motion Lighting Blocked"
         unique_id: motion_lighting_blocked
         icon: mdi:motion-sensor-off
         state: >-
           {% raw %}{{ is_state('input_boolean.night_mode', 'on')
-             or is_state('input_boolean.halloween_mode', 'on') }}{% endraw %}
+             or is_state('input_boolean.halloween_mode', 'on')
+             or is_state('input_boolean.moody_mode', 'on') }}{% endraw %}
+      # The front hallway's blocker: Halloween mode or moody mode, but not
+      # night mode, so the front hallway light still follows the door at night.
+      - name: "Front Hallway Motion Blocked"
+        unique_id: front_hallway_motion_blocked
+        icon: mdi:motion-sensor-off
+        state: >-
+          {% raw %}{{ is_state('input_boolean.halloween_mode', 'on')
+             or is_state('input_boolean.moody_mode', 'on') }}{% endraw %}
