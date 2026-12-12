@@ -269,7 +269,7 @@
     name: "Update public DNS records"
     minute: "*/5"
     job: >-
-      bash -c 'set -o pipefail; set -a; source /root/cron/.ddns.env; set +a; /usr/bin/python3 /root/cron/ddns.py -d nkontur.com -r @ \* -p lab 2>&1 | logger -t ddns-cron'
+      bash -c 'set -o pipefail; set -a; source /root/cron/.ddns.env; set +a; /usr/bin/python3 /root/cron/ddns.py -i {{ inet_interface_name }} -d nkontur.com -r @ \* -p lab 2>&1 | logger -t ddns-cron'
 
 - name: Template out cron script for SSL renewal
   ansible.builtin.template:
