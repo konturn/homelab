@@ -37,7 +37,8 @@ import tempfile
 
 import yaml
 
-CONFIG = os.environ.get("HA_CONFIG_DIR", "/persistent_data/application/homeassistant")
+# Resolved once, so cfg_path() can compare every path below it with its realpath.
+CONFIG = os.path.realpath(os.environ.get("HA_CONFIG_DIR", "/persistent_data/application/homeassistant"))
 STATE = os.environ.get("HA_SYNC_STATE_DIR", "/var/lib/ha-config-sync")
 BACKUPS = os.environ.get("HA_SYNC_BACKUP_DIR", "/var/backups/ha-config-sync")
 KEEP_BACKUPS = 30
@@ -64,6 +65,24 @@ class Fail(Exception):
     def __init__(self, msg, code=2):
         super().__init__(msg)
         self.code = code
+
+
+# The config directory is also mounted read-write into the homeassistant
+# container, while this script runs as root on the host. Never follow a
+# symbolic link there: it would resolve against the host's filesystem.
+def cfg_path(path):
+    """Return path; Fail if it is in CONFIG and goes through a symbolic link."""
+    ap = os.path.abspath(path)
+    if (ap == CONFIG or ap.startswith(CONFIG + os.sep)) and os.path.realpath(ap) != ap:
+        raise Fail(f"refusing {os.path.relpath(ap, CONFIG)}: symbolic link in the config directory")
+    return path
+
+
+def no_links(ti):
+    """tarfile.add filter: Fail on links instead of archiving them."""
+    if ti.issym() or ti.islnk():
+        raise Fail(f"refusing {ti.name}: symbolic or hard link in the config directory")
+    return ti
 
 
 # --- YAML (tolerant of HA tags; same value semantics as HA's loader) ------
@@ -103,7 +122,7 @@ Dumper.add_representer(_Tagged, _str)
 
 
 def yload(path):
-    with open(path, encoding="utf-8") as f:
+    with open(cfg_path(path), encoding="utf-8") as f:
         return yaml.load(f, Loader=Loader)
 
 
@@ -211,7 +230,7 @@ def managed_blueprints(root):
         for fn in sorted(fns):
             rel = os.path.relpath(os.path.join(dirpath, fn), base)
             if fn.endswith(".yaml") and not BLUEPRINT_SKIP.match(rel):
-                with open(os.path.join(dirpath, fn), "rb") as f:
+                with open(cfg_path(os.path.join(dirpath, fn)), "rb") as f:
                     files[rel] = f.read()
     return files
 
@@ -308,6 +327,7 @@ def counts(managed, ui, packages):
 
 
 def write_atomic(path, text):
+    cfg_path(path)
     d = os.path.dirname(path)
     fd, tmp = tempfile.mkstemp(dir=d, prefix=".ha-config-sync.")
     with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -338,11 +358,12 @@ def backup(stamp):
 
 
 def replace_dir(staged, name):
-    dest = os.path.join(CONFIG, name)
+    dest = cfg_path(os.path.join(CONFIG, name))
     # Hidden siblings: HA's include_dir loaders skip hidden directories.
     parent, base = os.path.split(dest)
     new, old = os.path.join(parent, f".{base}.new"), os.path.join(parent, f".{base}.old")
     for p in (new, old):
+        cfg_path(p)
         shutil.rmtree(p, ignore_errors=True)
     if os.path.isdir(staged):
         shutil.copytree(staged, new)
@@ -364,7 +385,7 @@ def tree_equal(a, b):
         for dirpath, _dn, files in os.walk(root):
             for fn in files:
                 p = os.path.join(dirpath, fn)
-                with open(p, "rb") as f:
+                with open(cfg_path(p), "rb") as f:
                     res[os.path.relpath(p, root)] = f.read()
         return res
     return snap(a) == snap(b)  # a missing directory is the same as an empty one
@@ -456,7 +477,7 @@ def cmd_deploy(dry_run):
             write_atomic(os.path.join(CONFIG, ui_name), text)
         bpdir = os.path.join(CONFIG, BLUEPRINTS)
         for rel, content in new_bp.items():
-            p = os.path.join(bpdir, rel)
+            p = cfg_path(os.path.join(bpdir, rel))
             os.makedirs(os.path.dirname(p), exist_ok=True)
             if not os.path.exists(p) or open(p, "rb").read() != content:
                 fd, tmp = tempfile.mkstemp(dir=os.path.dirname(p), prefix=".ha-config-sync.")
@@ -465,8 +486,8 @@ def cmd_deploy(dry_run):
                 os.chmod(tmp, 0o644)
                 os.replace(tmp, p)
         for rel in old_bp - set(new_bp):
-            p = os.path.join(bpdir, rel)
-            if os.path.exists(p):
+            p = cfg_path(os.path.join(bpdir, rel))
+            if os.path.lexists(p):
                 os.unlink(p)
         os.makedirs(STATE, mode=0o700, exist_ok=True)
         write_json = json.dumps(sorted(new_bp))
@@ -510,11 +531,11 @@ def cmd_export():
             for name in (ui, sub):
                 p = os.path.join(CONFIG, name)
                 if os.path.exists(p):
-                    tar.add(p, arcname=f"live/{name}")
+                    tar.add(p, arcname=f"live/{name}", filter=no_links)
         pp = os.path.join(CONFIG, PRIVATE_PACKAGES)
         if os.path.isdir(pp):
             tar.add(pp, arcname=f"live/{PACKAGES}",
-                    filter=lambda ti: None if os.path.basename(ti.name).startswith(".") else ti)
+                    filter=lambda ti: None if os.path.basename(ti.name).startswith(".") else no_links(ti))
         for rel, content in managed_blueprints(CONFIG).items():
             ti = tarfile.TarInfo(f"live/{BLUEPRINTS}/{rel}")
             ti.size, ti.mode = len(content), 0o644
@@ -538,7 +559,7 @@ def cmd_log(since):
     since_dt = dt.datetime.fromtimestamp(since)  # the log is in the router's local time
     hits = []
     path = os.path.join(CONFIG, "home-assistant.log")
-    with open(path, encoding="utf-8", errors="replace") as f:
+    with open(cfg_path(path), encoding="utf-8", errors="replace") as f:
         cur = None
         for line in f:
             m = LOG_LINE.match(line)
