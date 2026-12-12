@@ -59,15 +59,24 @@ chmod 0700 "$work"
 db="$work/frigate.db"
 list="$work/files-$mode.txt"
 
-# Consistent copy of the live database (WAL mode; sqlite's online backup)
+# Consistent copy of the live database (WAL mode; sqlite's online backup).
+# The container owns $cfg, so only a regular file is accepted.
+if [ -L "$cfg/frigate.db" ] || [ ! -f "$cfg/frigate.db" ]; then
+  log "FAIL $cfg/frigate.db is not a regular file"; exit 1
+fi
 sqlite3 "$cfg/frigate.db" ".timeout 30000" ".backup '$db.tmp'"
 mv "$db.tmp" "$db"
 
 now=$(date +%s)
 : > "$list"
+# Paths come from Frigate's database: keep only regular files that resolve
+# inside $media/recordings (missing ones are expired segments, skipped quietly).
+recdir=$(realpath -e -- "$media/recordings")
 segments() {  # SQL selecting recordings.path
   sqlite3 -readonly "$db" "$1" | sed "s#^$cmedia/#$media/#" | while IFS= read -r f; do
-    [ -f "$f" ] && printf '%s\n' "$f"
+    r=$(realpath -e -- "$f" 2>/dev/null) || continue
+    case "$r" in "$recdir"/*) ;; *) log "SKIP outside $recdir: $f" >&2; continue ;; esac
+    [ -f "$r" ] && printf '%s\n' "$r"
   done >> "$list"
 }
 
