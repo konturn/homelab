@@ -6,7 +6,10 @@ add_header Referrer-Policy no-referrer;
 ssl_protocols TLSv1.2 TLSv1.3;
 ssl_ciphers TLS13-CHACHA20-POLY1305-SHA256:TLS13-AES-256-GCM-SHA384:TLS13-AES-128-GCM-SHA256:ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:DHE-RSA-AES128-GCM-SHA256:DHE-RSA-AES256-GCM-SHA384;
 ssl_prefer_server_ciphers on;
-ssl_session_tickets on;
+# Resumption uses the shared session cache below. Tickets are off: nginx
+# keeps one ticket key in memory until the next restart, and that key would
+# decrypt every recorded TLS 1.2 session that was issued a ticket under it.
+ssl_session_tickets off;
 ssl_session_cache shared:SSL:10m;
 ssl_session_timeout 10m;
 # Key exchange: the X25519MLKEM768 hybrid first, P-384/P-521 for clients without
