@@ -875,6 +875,17 @@ class ImageClassProperties(unittest.TestCase):
             self.assertNotIn("security", labels)
             self.assertIn(author, BC["authors"])
             return
+        if v.oob:
+            # gitlab and vault are denylisted for every compose class but reach
+            # the out-of-band class: Renovate only, one listed service, digest
+            # or patch (docs/AUTOMERGE.md, "Out-of-band updates").
+            oob = policy.oob_config(ALLOW)
+            self.assertIn(author, oob["authors"])
+            self.assertIn(v.oob_service, oob["services"])
+            self.assertEqual({c.service for c in v.changes}, {v.oob_service})
+            for c in v.changes:
+                self.assertIn(c.kind, ("digest", "patch"))
+            return
         self.assertIn(author, ALLOW["authors"])
         check_image_semantics(self, base, head, v.changes)
         info = policy.compose_service_info(head)
