@@ -477,6 +477,9 @@ COMMIT
 # Home Assistant (unmarked for wan_bypass_ha only, see mangle PREROUTING) to
 # its vehicle-service hosts via WAN
 -A FORWARD -s {{ homeassistant_ip }}/32 -i vlan3-shim -o {{ inet_interface_name }} -m set --match-set wan_bypass_ha dst -j ACCEPT
+# snapserver (unmarked, see mangle PREROUTING) out the WAN for Spotify. Needed:
+# IoT traffic does not reach the general VLAN-to-internet rule below.
+-A FORWARD -s {{ snapserver_address }}/32 ! -d 10.0.0.0/8 -o {{ inet_interface_name }} -j ACCEPT
 
 # All local VLANs to internet (outbound)
 -A FORWARD -i {{ local_interface_name }}+ -o {{ inet_interface_name }} -j ACCEPT
