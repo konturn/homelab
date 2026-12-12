@@ -12,9 +12,9 @@ switch:
     mac: {{ pc_mac }}
     broadcast_address: 10.6.255.255
 
+# The projector (pjlink) is a UI config entry since Home Assistant 2026.12,
+# which no longer accepts the YAML platform.
 media_player:
-  - platform: pjlink
-    host: projector.lab.nkontur.com
   - name: mopidy
     host: {{ mopidy_address }}
     platform: mopidy
