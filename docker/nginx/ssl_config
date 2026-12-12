@@ -16,8 +16,7 @@ ssl_ecdh_curve X25519MLKEM768:secp384r1:secp521r1;
 keepalive_timeout   70;
 ssl_buffer_size 1400;
 ssl_dhparam /data/certs/nkontur.com/certificates/dhparams.pem;
-ssl_stapling on;
-ssl_stapling_verify on;
+# No OCSP stapling: the Let's Encrypt certificate carries no OCSP responder
+# URL, so nginx ignored ssl_stapling with a warning on every config load.
 ssl_certificate /data/certs/nkontur.com/live/iot.lab.nkontur.com-0003/fullchain.pem;
 ssl_certificate_key /data/certs/nkontur.com/live/iot.lab.nkontur.com-0003/privkey.pem;
-ssl_trusted_certificate /data/certs/nkontur.com/live/iot.lab.nkontur.com-0003/chain.pem;
