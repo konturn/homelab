@@ -12,6 +12,7 @@ Environment=ZWAVE_VOLUME={{ zwave_backup_volume }}
 Environment=BACKUP_DIR={{ zwave_backup_dir }}
 Environment=STATE_DIR={{ zwave_backup_state_dir }}
 Environment=KEEP={{ zwave_backup_keep }}
+Environment=MAX_BYTES={{ zwave_backup_max_bytes }}
 ExecStart=/usr/local/sbin/zwave-backup
 # Small archive, but keep it out of the way of everything else on the router.
 Nice=10

@@ -11,6 +11,11 @@ zwave_backup_volume: zwave-config
 zwave_backup_dir: "{{ docker_persistent_data_path }}/zwave-backup"
 # Local copies only; history lives in restic.
 zwave_backup_keep: 7
+# Largest archive accepted from the Pi (bytes). The pull writes to
+# /persistent_data, which every router container depends on; a bigger stream
+# fails the run (the zwave_backup signal then alerts) instead of filling it.
+# The store is normally a few MB.
+zwave_backup_max_bytes: 2147483648
 # Before restic-backup.timer (03:00) so the archive is in that night's snapshot.
 zwave_backup_on_calendar: "*-*-* 02:15:00"
 zwave_backup_randomized_delay: 10min
