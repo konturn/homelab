@@ -1879,13 +1879,20 @@
     mode: '0644'
     force: false
 
-- name: Mark homelab repo as safe directory for git
+# Root's git no longer runs in the agent clones (the sync uses a container as
+# the clone's owner), so they come off root's safe.directory list: git's
+# ownership check stays on for them.
+- name: Drop the agent clones from root's git safe.directory list
   ansible.builtin.shell: |
     for d in {{ docker_persistent_data_path }}/openclaw/workspace/homelab \
              {{ docker_persistent_data_path }}/openclaw/ops-home/.openclaw/workspace/homelab; do
-      git config --global --get-all safe.directory | grep -qxF "$d" || git config --global --add safe.directory "$d"
+      if git config --global --get-all safe.directory | grep -qxF "$d"; then
+        git config --global --fixed-value --unset-all safe.directory "$d"
+        echo "removed $d"
+      fi
     done
-  changed_when: false
+  register: _repo_sync_safe_dirs
+  changed_when: "'removed' in _repo_sync_safe_dirs.stdout"
 
 # One read-only clone per agent workspace (noah and ops).
 - name: Sync homelab repo to latest main every 5 minutes
