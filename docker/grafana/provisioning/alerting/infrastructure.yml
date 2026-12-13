@@ -3063,6 +3063,10 @@ groups:
           description: "Tempo has no new traces from {{ $labels.service }}. Check the service's own tracing config (docs/OBSERVABILITY.md, Instrumented Services) and its logs for OTLP export errors; docker logs --since 1h otel-collector | grep -i error. If every emitter fires at once, otel-collector or the count pipeline is the problem, not the services."
         labels:
           severity: warning
+          # inventory/dependencies.yml: trace_emitters needs otel_collector, so
+          # the event router files this as a symptom while an otel-collector
+          # alert (restart loop, service down) is open.
+          node: trace_emitters
 
   # =========================================================================
   # Tempo blocklist poll failing (#161)
