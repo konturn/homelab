@@ -1509,6 +1509,7 @@
   ansible.builtin.file:
     path: "{{ docker_persistent_data_path }}/openclaw/workspace/lessons"
     state: directory
+    follow: false  # a symlink here fails the task instead of changing its target
     owner: root
     group: root
     mode: "0755"
@@ -1534,6 +1535,7 @@
   ansible.builtin.file:
     path: "{{ docker_persistent_data_path }}/openclaw/workspace/infra"
     state: directory
+    follow: false  # a symlink here fails the task instead of changing its target
     owner: root
     group: root
     mode: "0755"
@@ -1557,6 +1559,7 @@
   ansible.builtin.file:
     path: "{{ docker_persistent_data_path }}/openclaw/workspace/skills/{{ item }}"
     state: directory
+    follow: false  # a symlink here fails the task instead of changing its target
     owner: root
     group: root
     mode: "0755"
@@ -1584,6 +1587,7 @@
   ansible.builtin.file:
     path: "{{ docker_persistent_data_path }}/openclaw/ops-home/{{ item.path }}"
     state: directory
+    follow: false  # a symlink here fails the task instead of changing its target
     owner: "{{ item.owner | default('2480') }}"
     group: "{{ item.group | default('1000') }}"
     mode: "{{ item.mode | default('2770') }}"
@@ -1608,6 +1612,7 @@
   ansible.builtin.file:
     path: "{{ docker_persistent_data_path }}/openclaw/workspace/reports/updates"
     state: directory
+    follow: false  # a symlink here fails the task instead of changing its target
     group: "2480"
     mode: "2775"
   when: "'router' in inventory_hostname"
