@@ -93,6 +93,20 @@ nodes:
     needs: [persistent_data]
     probe: {container: influxdb}
 
+  # --- traces (docs/OBSERVABILITY.md) ---------------------------------------
+  otel_collector:
+    kind: container
+    desc: OpenTelemetry collector; receives every OTLP span, forwards to Tempo, and counts spans per service into InfluxDB (otelcol_spans_by_service).
+    probe: {container: otel-collector}
+  trace_emitters:
+    kind: endpoint
+    desc: >-
+      Spans counted per service (gitlab, grafana, openclaw-gateway); the
+      "Trace Emitter Silent" alert carries node trace_emitters. When
+      otel-collector is down every emitter reads 0 at once, so those alerts
+      are symptoms of it, not of the services.
+    needs: [otel_collector]
+
   # --- Zigbee ---------------------------------------------------------------
   slzb_coordinator:
     kind: device

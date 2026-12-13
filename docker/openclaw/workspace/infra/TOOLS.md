@@ -95,6 +95,7 @@ with this file, they win: say so.
 - dns needs pihole.
 - iot_resolver needs iot-dns, dns.
 - mqtt needs mosquitto.
+- trace_emitters needs otel_collector.
 - zigbee2mqtt needs slzb_coordinator, mqtt, dns.
 - amcrest2mqtt needs doorbell, mqtt.
 - mpool_frigate needs mpool.
