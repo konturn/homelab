@@ -663,6 +663,10 @@
    "detail": "connect ok",
    "ok": true
   },
+  "otel_collector": {
+   "detail": "running",
+   "ok": true
+  },
   "persistent_data": {
    "detail": "mounted from /dev/mapper/persistent_data_r",
    "ok": true
