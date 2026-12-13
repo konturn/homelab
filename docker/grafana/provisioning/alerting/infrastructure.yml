@@ -2062,6 +2062,7 @@ groups:
                   |> filter(fn: (r) => r._field == "status")
                   |> group(columns: ["host", "sensor"])
                   |> last()
+                  |> keep(columns: ["_time", "_value", "host", "sensor"])
               refId: A
           - refId: B
             relativeTimeRange: {from: 0, to: 0}
@@ -2097,6 +2098,7 @@ groups:
                   |> filter(fn: (r) => r._field == "status")
                   |> group(columns: ["host", "sensor"])
                   |> last()
+                  |> keep(columns: ["_time", "_value", "host", "sensor"])
               refId: A
           - refId: B
             relativeTimeRange: {from: 0, to: 0}
@@ -2131,6 +2133,7 @@ groups:
                   |> filter(fn: (r) => r._field == "status")
                   |> group(columns: ["host", "sensor"])
                   |> last()
+                  |> keep(columns: ["_time", "_value", "host", "sensor"])
               refId: A
           - refId: B
             relativeTimeRange: {from: 0, to: 0}
@@ -2167,6 +2170,7 @@ groups:
                   |> filter(fn: (r) => r._field == "used_pct")
                   |> group(columns: ["host"])
                   |> last()
+                  |> keep(columns: ["_time", "_value", "host"])
               refId: A
           - refId: B
             relativeTimeRange: {from: 0, to: 0}
