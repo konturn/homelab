@@ -708,7 +708,7 @@ services:
       - /var/log/iot_nginx:/data/log
       - {{ docker_persistent_data_path }}/certs:/data/certs:ro
   ombi:
-    image: linuxserver/ombi:4.53.10@sha256:4d4777739e51fff9ee6f8902380d962c68b5618320e04428482339be871de7ab
+    image: linuxserver/ombi:4.53.10@sha256:b779b2a5593bc3a79f51aa5a25bcb7b88cc321cf3d6189167b6e47a915ae1ddc
     container_name: ombi
     security_opt:
       - no-new-privileges=true
