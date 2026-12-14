@@ -882,10 +882,16 @@ class Engine:
         if jobs is None:
             self.store.set_setting("gitlab_down_since", self.store.setting("gitlab_down_since") or now)
             return
-        if self.store.setting("gitlab_down_since"):
+        down_since = self.store.setting("gitlab_down_since")
+        if down_since:
+            # The cutoff is when GitLab stopped answering, not when this poll
+            # first saw it back: a job the restarted GitLab started in between
+            # is live, not orphaned (2026-12-09, job started 3.5 min after the
+            # restart and before the next poll). The executor's own check is
+            # the GitLab container's start time.
             self.store.set_setting("gitlab_down_since", None)
-            self.store.set_setting("gitlab_up_since", now)
-        up_since = self.store.setting("gitlab_up_since", 0)
+            self.store.set_setting("gitlab_restart_cutoff", down_since)
+        cutoff = self.store.setting("gitlab_restart_cutoff", 0)
         running = set()
         for j in jobs:
             timeout = co["jobs"].get(j["name"])
@@ -896,7 +902,7 @@ class Engine:
             why = None
             if age > timeout + co["grace"]:
                 why = "past its timeout"
-            elif j["started_at"] < up_since:
+            elif j["started_at"] < cutoff:
                 why = "started before GitLab came back"
             if why:
                 self.ingest(Event(source="reconciler", kind="ci_orphan",

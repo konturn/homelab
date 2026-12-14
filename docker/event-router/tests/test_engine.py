@@ -381,6 +381,26 @@ class TestReconciler(Base):
         self.e.step()
         self.assertEqual(self.w.executor.calls, [])
 
+    def test_job_started_while_gitlab_was_coming_back_is_left_alone(self):
+        self.w.gitlab.jobs = None                 # GitLab stops answering
+        self.e.reconcile()
+        self.w.clock.t += 300
+        self.w.gitlab.jobs = [{"id": 104, "name": "router:deploy", "started_at": self.w.clock.now() - 60}]
+        self.e.reconcile()                        # first poll that sees it back
+        self.e.step()
+        self.assertEqual(self.w.executor.calls, [])
+        self.assertIsNone(self.e.store.latest_for_fp("reconciler:ci-orphan:104"))
+
+    def test_job_started_before_gitlab_went_away_is_cancelled(self):
+        now = self.w.clock.now()
+        self.w.gitlab.jobs = None
+        self.e.reconcile()
+        self.w.clock.t += 300
+        self.w.gitlab.jobs = [{"id": 105, "name": "router:deploy", "started_at": now - 60}]
+        self.e.reconcile()
+        self.run_steps(2)
+        self.assertEqual(self.w.executor.calls[0][:2], ("cancel_ci_job", "105"))
+
 
 class TestQuietHours(Base):
     def test_non_urgent_waits_until_morning(self):
