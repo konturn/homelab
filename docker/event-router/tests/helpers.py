@@ -88,7 +88,7 @@ class FakeGitLab:
         return self.last_deploy
 
     def running_jobs(self):
-        return list(self.jobs)
+        return None if self.jobs is None else list(self.jobs)
 
     def job_status(self, job_id):
         return self.status.get(str(job_id), "running")
