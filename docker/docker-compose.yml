@@ -2728,7 +2728,7 @@ services:
     # 12.3.x (renovate.json). Moving to another series is a deliberate change:
     # upgrades to a newer LTS run in place (MARIADB_AUTO_UPGRADE), downgrades
     # need a dump and restore into a fresh volume.
-    image: mariadb:12.3.4@sha256:1815298962068e80be7f2b3eb0e846b85f9ed893458d244285a8d47d2aa4cde3
+    image: mariadb:12.3.4@sha256:b34e1f2b9d369e43e98f3345357ad009bbbe05ccba97c83f1ee616b6f614d021
     container_name: nextcloud_database
     security_opt:
       - no-new-privileges=true
