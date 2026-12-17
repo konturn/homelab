@@ -662,7 +662,11 @@ services:
       - {{ docker_persistent_data_path }}/lab_nginx/conf:/etc/nginx:ro
       - /var/log/lab_nginx:/data/log
       - {{ docker_persistent_data_path }}/certs:/data/certs:ro
-      - {{ docker_persistent_data_path }}/docker-proxy-tls:/data/docker-proxy-tls:ro
+      # Only the files the mTLS stream block reads; the CA key and the CI
+      # client key in the same directory stay off this container.
+      - {{ docker_persistent_data_path }}/docker-proxy-tls/ca.pem:/data/docker-proxy-tls/ca.pem:ro
+      - {{ docker_persistent_data_path }}/docker-proxy-tls/server-cert.pem:/data/docker-proxy-tls/server-cert.pem:ro
+      - {{ docker_persistent_data_path }}/docker-proxy-tls/server-key.pem:/data/docker-proxy-tls/server-key.pem:ro
   iot_nginx: 
     image: gitlab-registry.lab.nkontur.com:443/root/homelab/nginx:latest  # docker/images/nginx
     container_name: iot_nginx
