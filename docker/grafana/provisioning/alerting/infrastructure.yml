@@ -798,22 +798,32 @@ groups:
             datasourceUid: influxdb
             model:
               query: |
-                from(bucket: "metrics")
+                // ZFS is left out of the df rows entirely. Every dataset in a
+                // pool reports the SAME free space (the pool's) against only
+                // its own referenced data, so no df row -- the pool root
+                // included -- says how full the pool is: on 2026-12-18 the
+                // mpool root read 28.5% and mpool/plex 82.8% while the pool
+                // had ~47T left of ~300T. Pools come from zpool list instead
+                // (zpool_health.capacity_percent, zpool-health.sh), which
+                // counts every dataset and every snapshot.
+                disks = from(bucket: "metrics")
                   |> range(start: -5m)
                   |> filter(fn: (r) => r._measurement == "disk")
                   |> filter(fn: (r) => r._field == "used_percent")
                   |> filter(fn: (r) => r.device !~ /^loop/)
                   |> filter(fn: (r) => r.path !~ /^\/snap/)
-                  // ZFS datasets are not independent filesystems -- every
-                  // dataset in a pool reports the SAME free space (the pool's),
-                  // while used_percent is computed against its own
-                  // used+available. So the percentage measures the dataset's
-                  // share of the pool, not how close anything is to being
-                  // full. Keeping only the pool root (device has no "/") gives
-                  // one honest number per pool and covers every dataset in it.
-                  |> filter(fn: (r) => not (r.fstype == "zfs" and r.device =~ /\//))
+                  |> filter(fn: (r) => r.fstype != "zfs")
                   |> group(columns: ["device", "path", "host"])
                   |> mean()
+                pools = from(bucket: "metrics")
+                  |> range(start: -5m)
+                  |> filter(fn: (r) => r._measurement == "zpool_health")
+                  |> filter(fn: (r) => r._field == "capacity_percent")
+                  |> filter(fn: (r) => r.pool != "_collect")
+                  |> map(fn: (r) => ({r with device: r.pool, path: "zpool " + r.pool}))
+                  |> group(columns: ["device", "path", "host"])
+                  |> mean()
+                union(tables: [disks, pools])
                   |> map(fn: (r) => ({r with _time: now()}))
                   |> keep(columns: ["_time", "_value", "device", "path", "host"])
               refId: A
@@ -845,22 +855,32 @@ groups:
             datasourceUid: influxdb
             model:
               query: |
-                from(bucket: "metrics")
+                // ZFS is left out of the df rows entirely. Every dataset in a
+                // pool reports the SAME free space (the pool's) against only
+                // its own referenced data, so no df row -- the pool root
+                // included -- says how full the pool is: on 2026-12-18 the
+                // mpool root read 28.5% and mpool/plex 82.8% while the pool
+                // had ~47T left of ~300T. Pools come from zpool list instead
+                // (zpool_health.capacity_percent, zpool-health.sh), which
+                // counts every dataset and every snapshot.
+                disks = from(bucket: "metrics")
                   |> range(start: -5m)
                   |> filter(fn: (r) => r._measurement == "disk")
                   |> filter(fn: (r) => r._field == "used_percent")
                   |> filter(fn: (r) => r.device !~ /^loop/)
                   |> filter(fn: (r) => r.path !~ /^\/snap/)
-                  // ZFS datasets are not independent filesystems -- every
-                  // dataset in a pool reports the SAME free space (the pool's),
-                  // while used_percent is computed against its own
-                  // used+available. So the percentage measures the dataset's
-                  // share of the pool, not how close anything is to being
-                  // full. Keeping only the pool root (device has no "/") gives
-                  // one honest number per pool and covers every dataset in it.
-                  |> filter(fn: (r) => not (r.fstype == "zfs" and r.device =~ /\//))
+                  |> filter(fn: (r) => r.fstype != "zfs")
                   |> group(columns: ["device", "path", "host"])
                   |> mean()
+                pools = from(bucket: "metrics")
+                  |> range(start: -5m)
+                  |> filter(fn: (r) => r._measurement == "zpool_health")
+                  |> filter(fn: (r) => r._field == "capacity_percent")
+                  |> filter(fn: (r) => r.pool != "_collect")
+                  |> map(fn: (r) => ({r with device: r.pool, path: "zpool " + r.pool}))
+                  |> group(columns: ["device", "path", "host"])
+                  |> mean()
+                union(tables: [disks, pools])
                   |> map(fn: (r) => ({r with _time: now()}))
                   |> keep(columns: ["_time", "_value", "device", "path", "host"])
               refId: A

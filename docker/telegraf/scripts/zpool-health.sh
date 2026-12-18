@@ -2,9 +2,16 @@
 # Emits ZFS pool and device health in influx line protocol.
 #
 # One zpool_health point per imported pool:
-#   zpool_health,pool=mpool health="ONLINE",healthy=1i,collect_ok=1i
+#   zpool_health,pool=mpool health="ONLINE",healthy=1i,collect_ok=1i,size=...i,allocated=...i,free=...i,capacity_percent=84.1
 # healthy is 1 only for ONLINE. DEGRADED, FAULTED, UNAVAIL, SUSPENDED,
 # REMOVED and OFFLINE are all 0.
+#
+# size, allocated and free are zpool list -p bytes (raw, parity included for
+# raidz) and capacity_percent is allocated/size. That is the pool's real
+# fill level, snapshots included. df cannot give it: every dataset reports
+# only its own referenced data against the shared free space, so the pool
+# root (mpool) reads ~28% while the pool is ~84% full. Alerts:
+# disk-space-warning and disk-space-critical.
 #
 # If zpool itself fails, a single point with pool=_collect and collect_ok=0i
 # is written instead of nothing. A pool that silently stops reporting would
@@ -23,16 +30,20 @@
 # OpenZFS >= 0.7 (/dev/zfs is 0666), so this runs as the telegraf user with
 # no sudo rule.
 ZPOOL=${ZPOOL:-/usr/sbin/zpool}
-out=$("$ZPOOL" list -H -o name,health 2>/dev/null)
+out=$("$ZPOOL" list -Hp -o name,health,size,alloc,free 2>/dev/null)
 if [ $? -ne 0 ] || [ -z "$out" ]; then
   echo 'zpool_health,pool=_collect collect_ok=0i,healthy=0i'
   exit 0
 fi
-printf '%s\n' "$out" | while IFS="$(printf '\t')" read -r name health; do
-  [ -n "$name" ] || continue
-  if [ "$health" = "ONLINE" ]; then h=1; else h=0; fi
-  printf 'zpool_health,pool=%s health="%s",healthy=%si,collect_ok=1i\n' "$name" "$health" "$h"
-done
+printf '%s\n' "$out" | awk -F '\t' '
+  $1 != "" {
+    h = ($2 == "ONLINE") ? 1 : 0
+    cap = ""
+    if ($3 ~ /^[0-9]+$/ && $4 ~ /^[0-9]+$/ && $5 ~ /^[0-9]+$/ && $3 > 0)
+      cap = sprintf(",size=%.0fi,allocated=%.0fi,free=%.0fi,capacity_percent=%.4f", $3, $4, $5, 100 * $4 / $3)
+    printf "zpool_health,pool=%s health=\"%s\",healthy=%di,collect_ok=1i%s\n", $1, $2, h, cap
+  }
+'
 
 "$ZPOOL" status -p 2>/dev/null | awk '
   function esc(s) { gsub(/[ ,=]/, "\\\\&", s); return s }

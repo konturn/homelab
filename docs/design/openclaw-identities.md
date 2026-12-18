@@ -192,7 +192,7 @@ triage:
 | Chore | Requests | Better path |
 |---|---|---|
 | Read a container's state, health or logs (pihole, tautulli, grafana, zigbee2mqtt, influxdb, gitlab, deluge) | 11 | Loki (`container` label) and InfluxDB (`docker_container_*`), tier 1 |
-| Read host state: `zpool status`, kernel OOM lines, a systemd unit's status, I/O load | 9 | Loki (`syslog_identifier`), InfluxDB (`systemd_units`, `zpool_health`, `diskio`), tier 1; only pool-level health is exported (`zpool_health`: `health`, `healthy`, `collect_ok`), not the full `zpool status` |
+| Read host state: `zpool status`, kernel OOM lines, a systemd unit's status, I/O load | 9 | Loki (`syslog_identifier`), InfluxDB (`systemd_units`, `zpool_health`, `diskio`), tier 1; only pool-level health and fill are exported (`zpool_health`: `health`, `healthy`, `collect_ok`, `size`, `allocated`, `free`, `capacity_percent`) plus per-device error counts (`zpool_device`), not the full `zpool status` |
 | Restart a hung container (plex, 3 times for one incident) | 3 | executor `restart_container` |
 | Diff a live config file against the repo | 2 | read-only collect |
 | Clear a failed systemd unit (`reset-failed`) | 1 | executor action |
