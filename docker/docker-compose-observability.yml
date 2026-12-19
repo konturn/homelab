@@ -43,7 +43,7 @@ services:
       start_period: 30s
 
   telegraf:
-    image: telegraf:1.41.0@sha256:7dd1776ee762973340f6ef6f1aaaa07164e160795e59d5f6a5389edb9fed2f3b
+    image: telegraf:1.41.0@sha256:ee9a722c3624091e0cd106ebcd3197924d5f54c329f9011c3a392abf96790c6e
     container_name: telegraf
     restart: unless-stopped
     # Run telegraf directly as root — the default entrypoint uses setpriv to
