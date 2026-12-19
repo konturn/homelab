@@ -1,4 +1,4 @@
-FROM rust:slim-trixie@sha256:b8045c47a5ba54672e6385f68219693b246593369c73d6c77396e464aae9c128
+FROM rust:slim-trixie@sha256:2dcae5f6b8f712a0701afecfd47bffbfed808e1ed79010ef8b0df4e8dd8ee3e7
 RUN apt update &&  DEBIAN_FRONTEND=noninteractive apt install -y wget pkg-config libasound2-dev libssl-dev
 RUN wget https://github.com/badaix/snapcast/releases/download/v0.34.0/snapserver_0.34.0-1_amd64_trixie.deb && apt install -y ./snapserver_0.34.0-1_amd64_trixie.deb
 RUN wget https://github.com/librespot-org/librespot/archive/refs/tags/v0.8.0.tar.gz && tar -xvf v0.8.0.tar.gz
