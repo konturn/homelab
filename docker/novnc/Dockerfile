@@ -1,4 +1,4 @@
-FROM python:3.15.3-slim@sha256:edf7a1601bb0a16398470e692a3461bd80d83507b1ca2b7a2715382d867478b4
+FROM python:3.15.3-slim@sha256:0a41d7ddcf80fe0a01c788863258a6694f6dfe0d642560c6600931e5770dc600
 
 RUN pip install --no-cache-dir websockify
 
