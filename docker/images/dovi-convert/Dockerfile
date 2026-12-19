@@ -4,7 +4,7 @@
 # exact version (apt checks them against the signed archive metadata), and
 # dovi_tool by release version plus the sha256 of its tarball.
 # Bump a version: change it here and update the matching checksum/digest.
-FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+FROM debian:trixie-slim@sha256:353279db7fe205451ab3aaf24621c31ce51c344b72fc8a1e9e8003dc03833747
 
 # UTF-8 locale: under the default C locale mkvmerge truncates its JSON (and
 # mangles names) at the first non-ASCII track name.
