@@ -494,6 +494,10 @@ The script skips a dataset for any label whose property is false, even when
 the dataset is named on the command line, so a lower keep has to be a separate
 destroy-only line rather than an exclusion plus its own snapshot line.
 
+**Space held by snapshots:** InfluxDB `zfs_dataset`, field `used_by_snapshots`,
+per dataset, hourly (`docker/telegraf/scripts/zfs-datasets.sh`). `df` does not
+include it.
+
 ```bash
 # List snapshots
 zfs list -t snapshot mpool/nextcloud
