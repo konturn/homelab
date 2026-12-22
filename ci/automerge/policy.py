@@ -228,6 +228,7 @@ def compose_line_services(text: str) -> Tuple[List[Optional[str]], Dict[int, str
 # `x-airplay`). Editing that one line changes the image of every such service.
 _EXT_ANCHOR_RE = re.compile(r"^(x-[A-Za-z0-9_.-]+):\s*&([A-Za-z0-9_.-]+)\s*(#.*)?$")
 _MERGE_ALIAS_RE = re.compile(r"^(\s+)<<:\s*\*([A-Za-z0-9_.-]+)\s*(#.*)?$")
+_MERGE_KEY_RE = re.compile(r"^\s+<<\s*:")
 _ANCHOR_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9_.-])([&*])([A-Za-z0-9_.-]+)")
 
 
@@ -240,6 +241,9 @@ def compose_anchor_images(text: str) -> Dict[int, Tuple[str, List[str]]]:
       - the anchor is defined once, and every alias of it in the file is a
         `<<: *<anchor>` line that is a direct child of a service under
         `services:` (no other alias, no merge list, no alias inside a value);
+      - no service merging it has a second `<<:` key: duplicate keys are not
+        valid YAML and parsers disagree on them (PyYAML 6.0.5 keeps only the
+        last, earlier versions merged all), so the effective image is unclear;
       - the services taking it are those merging it without an `image:` key of
         their own (an own `image:` overrides the merged one), and there is at
         least one.
@@ -299,7 +303,7 @@ def compose_anchor_images(text: str) -> Dict[int, Tuple[str, List[str]]]:
             if not m or svc is None or not _is_service_child(lines, owner, idx):
                 ok = False
                 break
-            if svc in users:
+            if svc in users or _merge_key_count(lines, owner, svc) != 1:
                 ok = False
                 break
             users.append(svc)
@@ -307,6 +311,12 @@ def compose_anchor_images(text: str) -> Dict[int, Tuple[str, List[str]]]:
         if ok and users:
             out[img] = (key, users)
     return out
+
+
+def _merge_key_count(lines: List[str], owner: List[Optional[str]], svc: str) -> int:
+    """How many `<<:` keys the service itself has."""
+    return sum(1 for i, line in enumerate(lines)
+               if owner[i] == svc and _MERGE_KEY_RE.match(line) and _is_service_child(lines, owner, i))
 
 
 def _is_service_child(lines: List[str], owner: List[Optional[str]], idx: int) -> bool:
