@@ -11,4 +11,13 @@
 #     reason: SMART polling fails while the disks move to the new shelf
 #     until: 2026-12-01
 #     added_by: noah
-suppressions: []
+suppressions:
+  # Only the 80-90% warning for the pool. disk-space-critical (90%+) and the
+  # same warning on every other filesystem still get through.
+  - id: mpool-warning-band
+    match: {source: grafana, rule_uid: disk-space-warning, labels: {device: mpool}}
+    reason: >-
+      The pool is expected to sit between 80% and 90% for weeks; the critical
+      rule covers 90%. Expires so the fill rate is looked at again.
+    until: 2027-02-01
+    added_by: moltbot
