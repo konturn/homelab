@@ -432,6 +432,9 @@ services:
             "merge list": self.ANCHORED.replace("    <<: *recv  # shared", "    <<: [*recv]"),
             "nested merge": self.ANCHORED.replace("    container_name: recv_a",
                                                   "    container_name: recv_a\n    logging:\n      <<: *recv"),
+            "second merge key": self.ANCHORED.replace("    container_name: recv_a",
+                                                      "    container_name: recv_a\n    <<: *defaults")
+                                + "x-defaults: &defaults\n  restart: always\n",
             "anchor redefined": self.ANCHORED + "x-other: &recv\n  restart: always\n",
             "no users": self.ANCHORED.replace("<<: *recv", "restart: always"),
             "not an extension field": self.ANCHORED.replace("x-recv: &recv", "defaults: &recv"),

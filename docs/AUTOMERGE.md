@@ -126,8 +126,9 @@ these hold:
    and the deploy apply to each: all are deployed, health-gated and
    rolled back together, and one denylisted or profile-only user keeps the
    whole MR manual. Any other use of the anchor (an alias outside a service's
-   own `<<:`, a merge list, a second anchor of that name, a nested `image:`)
-   leaves the line outside the policy.
+   own `<<:`, a merge list, a second anchor of that name, a nested `image:`,
+   a second `<<:` key in a service that uses it, which YAML parsers resolve
+   differently) leaves the line outside the policy.
 4. No changed service or image is on the denylist, no changed service has
    compose `profiles` (in either version of the file), and the update kind
    (`digest`, `patch` or `minor`) is one the service allows: all three unless
