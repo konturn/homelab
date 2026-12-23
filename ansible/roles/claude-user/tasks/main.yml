@@ -253,6 +253,33 @@
     line: "PasswordAuthentication no"
   notify: restart sshd
 
+# First match wins in sshd, and the stock sshd_config includes
+# sshd_config.d/*.conf at its top, so a drop-in there (cloud-init and the
+# Ubuntu installer write 50-cloud-init.conf) takes precedence over the two
+# lines above. 00- sorts first, so the key-only settings hold whatever else
+# is in that directory.
+- name: Create the sshd drop-in directory
+  file:
+    path: /etc/ssh/sshd_config.d
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Keep sshd key-only ahead of any other drop-in
+  copy:
+    dest: /etc/ssh/sshd_config.d/00-key-only.conf
+    owner: root
+    group: root
+    mode: '0644'
+    content: |
+      # Managed by Ansible (roles/claude-user). Key and certificate logins only.
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin prohibit-password
+    validate: "/usr/sbin/sshd -t -f %s"
+  notify: restart sshd
+
 - name: Refuse SSH key exchange on bare 256-bit curves
   # 2026-12 NSA advisory: X25519 and P-256 are no longer trusted on their own.
   # Removing them leaves the sntrup761/ML-KEM hybrids (the default first choice
