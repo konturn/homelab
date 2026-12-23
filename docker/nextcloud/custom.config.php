@@ -29,10 +29,9 @@ $CONFIG = array (
   'dbpassword' => '{{ vault_nextcloud_db_password }}',
   'overwrite.cli.url' => 'https://nextcloud.nkontur.com',
   'overwriteprotocol' => 'https',
+  // Only the external nginx proxies to Nextcloud (external_http.conf).
   'trusted_proxies' => array (
-    0 => '172.16.0.0/12',
-    1 => '10.0.0.0/8',
-    2 => '192.168.0.0/16',
+    0 => '{{ nginx_ip }}',
   ),
   'forwarded_for_headers' => array (
     0 => 'HTTP_X_FORWARDED_FOR',
