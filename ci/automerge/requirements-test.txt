@@ -1,4 +1,4 @@
 # Test-only dependencies of ci/automerge (automerge:test,
 # automerge:properties-deep). Pinned; Renovate (pip_requirements) bumps them.
-hypothesis==6.177.1
+hypothesis==6.179.0
 sortedcontainers==2.4.0
