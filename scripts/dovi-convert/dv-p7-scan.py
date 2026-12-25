@@ -91,6 +91,9 @@ def probe(image, host_path):
     rel = os.path.relpath(host_path, MEDIA_HOST)
     r = subprocess.run(
         ["nice", "-n", "19", "ionice", "-c", "3", "docker", "run", "--rm",
+         # same run options as dv-p7-convert.sh
+         "--network", "none", "--cap-drop", "ALL", "--cap-add", "DAC_OVERRIDE",
+         "--security-opt", "no-new-privileges", "--tmpfs", "/data/config",
          "-v", f"{MEDIA_HOST}:/data:ro", "--entrypoint", "dv-probe.sh",
          image, f"/data/{rel}"],
         capture_output=True, text=True)

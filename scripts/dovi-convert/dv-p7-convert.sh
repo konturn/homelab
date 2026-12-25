@@ -125,7 +125,11 @@ convert_one() {
   log "[$key] start: $(jq -r .title <<<"$row") ($(numfmt --to=iec "$size_inv"))"
   local t0; t0=$(date +%s)
   docker rm -f "$cname" >/dev/null 2>&1 || true
+  # Only reads and writes files: no network, and an empty tmpfs over Plex's
+  # config directory. DAC_OVERRIDE because media files belong to other users.
   docker run -d --name "$cname" --cpus 4 --memory 4g \
+    --network none --cap-drop ALL --cap-add DAC_OVERRIDE \
+    --security-opt no-new-privileges --tmpfs /data/config \
     -v "$MEDIA:/data:ro" -v "$WORK:/work" -v "$SCRATCH:/scratch" \
     -v "$STATE_DIR/reports:/reports" \
     "$IMAGE" "/data/$rel" "/work/$key.mkv" /scratch "/reports/$key.json" >/dev/null
