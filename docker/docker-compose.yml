@@ -1617,6 +1617,11 @@ services:
       - "443:8112"
     image: 'lscr.io/linuxserver/deluge:2.2.0@sha256:3556f1100d9ea06c26db0daf3cf395eb615355fde0526cdbf5520114be457752'
     restart: unless-stopped
+    # Pi-hole only. Without this, Docker's embedded DNS uses every nameserver in
+    # the router's resolv.conf, and a lookup Pi-hole can't answer is retried at
+    # the others from the router itself, not through Mullvad.
+    dns:
+      - {{ pihole_ip }}
     networks:
       internal:
         ipv4_address: {{ deluge_ip }}
