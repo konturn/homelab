@@ -178,8 +178,11 @@ services:
     memory: 2g
     timeout: 900
     # Production's command pins the default route on the macvlan legs; the
-    # canary has none, so it runs the image's own /init.
+    # canary has none, so it runs the image's own /init. The entrypoint is
+    # fixed to the image's as well: this canary holds a copy of production
+    # files, so what it starts does not come from the candidate's compose.
     command: null
+    entrypoint: null
     mounts:
       - path: /config
         seed_production:
