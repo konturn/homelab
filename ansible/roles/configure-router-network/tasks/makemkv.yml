@@ -7,6 +7,12 @@
 # /root/.MakeMKV/settings.conf; without it the converter refuses every disc
 # (MSG 5021). See the header of docker/plex/convert_isos_makemkv.sh.
 
+# The converter runs makemkvcon and ffprobe inside bubblewrap.
+- name: Install bubblewrap
+  ansible.builtin.apt:
+    name: bubblewrap
+    state: present
+
 - name: Read the installed MakeMKV version
   # A throwaway HOME, so the probe neither reads the key nor rewrites
   # /root/.MakeMKV. disc:9999 does not exist: makemkvcon prints its version

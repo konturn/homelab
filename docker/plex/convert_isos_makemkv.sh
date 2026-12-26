@@ -18,6 +18,12 @@
 #                      ISOs that already have an MKV; on success the old MKV
 #                      is moved to QUARANTINE_DIR, never deleted.
 #
+# makemkvcon and ffprobe read the discs inside a bubblewrap sandbox
+# (sandbox_cmd below): no network, no capabilities except DAC_OVERRIDE, and
+# only /usr, the ISO (read-only), the job's scratch dir and a copy of the
+# MakeMKV settings are visible. The script itself keeps the root-only parts:
+# loop mounts, Radarr/Plex calls and moving files into the library.
+#
 # Every run ends with one "iso-convert summary:" line.
 #
 # MakeMKV itself is managed by the same role (tasks/makemkv.yml): the version
@@ -74,7 +80,7 @@ if ! command -v "$MKVCON" >/dev/null 2>&1; then
     echo "ERROR: makemkvcon not found in PATH."
     exit 1
 fi
-for bin in ffprobe python3 flock curl; do
+for bin in ffprobe python3 flock curl bwrap; do
     command -v "$bin" >/dev/null 2>&1 || { echo "ERROR: $bin not found in PATH."; exit 1; }
 done
 
@@ -90,6 +96,39 @@ if grep -q '^MSG:5021,' <<<"$MKV_PREFLIGHT"; then
     exit 1
 fi
 
+# Set SANDBOX to the command prefix that runs a program with access to one
+# job only. sandbox_cmd <work dir> <private home> [iso]
+# The home gets a throwaway copy of the MakeMKV settings, so nothing a disc
+# does can change the real ones. --die-with-parent plus the PID namespace end
+# every process in the sandbox when bwrap is stopped (timeout, kill below).
+sandbox_cmd() {
+    local work="$1" home="$2" iso="${3:-}" p
+    mkdir -p -- "$home" || return 1
+    if [[ -d "$HOME/.MakeMKV" && ! -d "$home/.MakeMKV" ]]; then
+        cp -a -- "$HOME/.MakeMKV" "$home/.MakeMKV" || return 1
+    fi
+    SANDBOX=(nice -n 19 ionice -c3 bwrap
+        --unshare-ipc --unshare-pid --unshare-uts --unshare-net
+        --die-with-parent --new-session
+        --cap-drop ALL --cap-add CAP_DAC_OVERRIDE
+        --ro-bind /usr /usr)
+    for p in /bin /sbin /lib /lib64; do
+        if [[ -L "$p" ]]; then
+            SANDBOX+=(--symlink "$(readlink "$p")" "$p")
+        elif [[ -d "$p" ]]; then
+            SANDBOX+=(--ro-bind "$p" "$p")
+        fi
+    done
+    SANDBOX+=(--ro-bind-try /etc/ld.so.cache /etc/ld.so.cache
+        --ro-bind-try /etc/alternatives /etc/alternatives
+        --ro-bind-try /etc/localtime /etc/localtime
+        --proc /proc --dev /dev --tmpfs /tmp
+        --bind "$home" "$home" --setenv HOME "$home"
+        --bind "$work" "$work" --chdir "$work")
+    [[ -z "$iso" ]] || SANDBOX+=(--ro-bind "$iso" "$iso")
+    SANDBOX+=(--)
+}
+
 mkdir -p "$RUN_DIR/locks" "$WORK_ROOT"
 chmod 700 "$RUN_DIR"
 
@@ -103,6 +142,17 @@ fi
 RUN_TMP=$(mktemp -d "$RUN_DIR/run.XXXXXX")
 cleanup_run() { rm -rf -- "$RUN_TMP"; }
 trap cleanup_run EXIT
+
+# Check the sandbox before any disc: if it cannot start here, stop the run
+# instead of marking every ISO as failed.
+mkdir -p "$RUN_TMP/preflight"
+sandbox_cmd "$RUN_TMP/preflight" "$RUN_TMP/preflight-home"
+SANDBOX_PREFLIGHT=$(timeout 120 "${SANDBOX[@]}" "$MKVCON" -r info disc:9999 2>&1)
+if ! grep -q '^MSG:1005,' <<<"$SANDBOX_PREFLIGHT" || grep -q '^MSG:5021,' <<<"$SANDBOX_PREFLIGHT" \
+    || ! timeout 120 "${SANDBOX[@]}" ffprobe -version >/dev/null 2>&1; then
+    echo "iso-convert summary: aborted, makemkvcon or ffprobe does not run in the sandbox: $(head -n 1 <<<"$SANDBOX_PREFLIGHT")"
+    exit 1
+fi
 
 RESULTS="$RUN_TMP/results"
 RUNTIMES="$RUN_TMP/runtimes.tsv"
@@ -272,8 +322,8 @@ is_unfinalized() {
 # ISO9660 images with BDMV nested in a subfolder, or wrap a second image.
 # Those get loop-mounted read-only. Prints the makemkvcon source spec.
 open_source() {
-    local iso="$1" work="$2" info="$3"
-    if nice -n 19 ionice -c3 "$MKVCON" -r --noscan --minlength="$MIN_TITLE_SECONDS" info "iso:$iso" >"$info" 2>&1 \
+    local iso="$1" work="$2" info="$3"   # uses the caller's SANDBOX
+    if "${SANDBOX[@]}" "$MKVCON" -r --noscan --minlength="$MIN_TITLE_SECONDS" info "iso:$iso" >"$info" 2>&1 \
         && grep -qE '^TCOUNT:[1-9]' "$info"; then
         echo "iso:$iso"; return 0
     fi
@@ -332,12 +382,14 @@ process_iso() {
         fi
         local work="$WORK_ROOT/job.$$"
         local info="$RUN_TMP/info.$$" riplog="$RUN_TMP/rip.$$"
+        local home="$RUN_TMP/home.$$"
         local mounted=""
+        local -a SANDBOX=()
         cleanup_job() {
             if mountpoint -q "$work/mnt" 2>/dev/null; then
                 umount "$work/mnt" || return 1   # never rm -rf across a mount
             fi
-            rm -rf -- "$work" "$info" "$riplog"
+            rm -rf -- "$work" "$info" "$riplog" "$home"
         }
         trap cleanup_job EXIT
         trap 'exit 1' INT TERM
@@ -359,6 +411,7 @@ process_iso() {
         fi
 
         mkdir -p "$work" || fail "cannot create $work"
+        sandbox_cmd "$work" "$home" "$iso" || fail "cannot prepare the sandbox"
 
         local top runtime
         top="${dir#"$ROOT_DIR"/}"; top="${top%%/*}"
@@ -371,7 +424,7 @@ process_iso() {
         [[ "$src" == iso:"$iso" ]] || mounted=1
         if [[ -n "$mounted" ]]; then
             log "  Opened via read-only loop mount: ${src#*:}"
-            nice -n 19 ionice -c3 "$MKVCON" -r --noscan --minlength="$MIN_TITLE_SECONDS" info "$src" >"$info" 2>&1
+            "${SANDBOX[@]}" "$MKVCON" -r --noscan --minlength="$MIN_TITLE_SECONDS" info "$src" >"$info" 2>&1
         fi
 
         local pick tid
@@ -385,7 +438,7 @@ process_iso() {
         # makemkvcon sometimes spins at 100% CPU after "Copy complete" and never
         # exits; stop it once the copy has been reported done for a while.
         local rc=0 mpid done_at=0
-        timeout "$CONVERSION_TIMEOUT" nice -n 19 ionice -c3 \
+        timeout "$CONVERSION_TIMEOUT" "${SANDBOX[@]}" \
             "$MKVCON" -r --noscan --minlength="$MIN_TITLE_SECONDS" mkv "$src" "$tid" "$work" \
             >"$riplog" 2>&1 &
         mpid=$!
@@ -409,7 +462,7 @@ process_iso() {
 
         # Verify: duration vs runtime, at least one video and one audio stream.
         local probe dur vcount acount need
-        probe=$(ffprobe -v error -show_entries format=duration:stream=codec_type \
+        probe=$("${SANDBOX[@]}" ffprobe -v error -show_entries format=duration:stream=codec_type \
             -of default=nw=1 -- "$ripped" 2>/dev/null)
         dur=$(sed -n 's/^duration=\([0-9]*\).*/\1/p' <<<"$probe" | head -n 1)
         vcount=$(grep -c '^codec_type=video' <<<"$probe")
@@ -448,7 +501,7 @@ process_iso() {
     ) 9>"$lock_file"
 }
 
-export -f process_iso wait_for_load open_source last_mkv_error is_unfinalized log ts plex_scan_dir
+export -f process_iso sandbox_cmd wait_for_load open_source last_mkv_error is_unfinalized log ts plex_scan_dir
 export MKVCON CONVERSION_TIMEOUT MIN_TITLE_SECONDS MIN_RUNTIME_RATIO FALLBACK_MIN_SECONDS \
     ROOT_DIR QUARANTINE_DIR WORK_ROOT DELETE_ISO RUN_DIR RUN_TMP RESULTS RUNTIMES PY_SELECT \
     PLEX_HOST_ROOT PLEX_CONTAINER_ROOT MAX_LOAD LOAD_WAIT_MAX
