@@ -21,9 +21,9 @@ fi
 
 docker run --rm \
   -v /persistent_data/application/certs/nkontur.com:/etc/letsencrypt \
-  -v /root/cron/credentials:/root/cloudflare.ini \
+  -v /root/cron/credentials:/root/cloudflare.ini:ro \
   --network host \
-  certbot/dns-cloudflare:v5.1.0 certonly \
+  certbot/dns-cloudflare:v5.1.0@sha256:8181d9632ee6af74234ede88469f9f4d9b7faab4ed4cd7e77e66afca908ea992 certonly \
   --dns-cloudflare \
   --dns-cloudflare-credentials /root/cloudflare.ini \
   --dns-cloudflare-propagation-seconds 60 \
