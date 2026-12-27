@@ -480,14 +480,6 @@
     enabled: yes
   when: avahi_conf.changed or avahi_services.changed or avahi_hosts.changed
 
-# fetch-vault-secrets already fails the play on a missing secret; this keeps
-# dhcpd.conf safe even if the role is skipped or the variable is overridden.
-- name: Refuse to render dhcpd.conf without an OMAPI secret
-  ansible.builtin.assert:
-    that:
-      - omapi_secret | default('') | length > 0
-    fail_msg: "omapi_secret is empty (Vault read failed?). Not touching dhcpd.conf."
-
 # dhcpd -t runs on the rendered candidate before it replaces the live file
 # (dhcpd-check copies it into /etc/dhcp because of dhcpd's AppArmor profile).
 # A config that fails the test is never installed and dhcpd is not restarted.

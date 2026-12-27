@@ -166,7 +166,6 @@ all:
     ansible_ssh_common_args: "-o StrictHostKeyChecking=yes -o UserKnownHostsFile={{ inventory_dir }}/known_hosts"
     # Secrets come only from fetch-vault-secrets, which fails the play when
     # one is missing. No env/empty fallback: an undefined value must fail.
-    omapi_secret: "{{ vault_omapi_secret | trim }}"
     tailscale_api_token: "{{ vault_tailscale_api_token | trim }}"
     tailscale_oauth_client_id: "{{ vault_tailscale_oauth_client_id | trim }}"
     tailscale_oauth_client_secret: "{{ vault_tailscale_oauth_client_secret | trim }}"
