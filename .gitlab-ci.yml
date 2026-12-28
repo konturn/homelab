@@ -609,7 +609,7 @@ revert-guard:test:
 fetch-vault-secrets:test:
   extends: .interruptible
   stage: validate
-  image: willhallonline/ansible:latest@sha256:591182adebd3e00c02c97c92c72fcbf5e631bafe9149d81f53bbf3ad93526099
+  image: willhallonline/ansible:latest@sha256:6961cb07c11b11698708ee6f4c87555747f6113b5f25d65a4c07d483dacb2f1c
   needs: []
   script:
     - sh ansible/tests/fetch-vault-secrets/run.sh
@@ -1789,7 +1789,7 @@ vault:validate:
 netgear:test:
   extends: .interruptible
   stage: validate
-  image: willhallonline/ansible:latest@sha256:591182adebd3e00c02c97c92c72fcbf5e631bafe9149d81f53bbf3ad93526099
+  image: willhallonline/ansible:latest@sha256:6961cb07c11b11698708ee6f4c87555747f6113b5f25d65a4c07d483dacb2f1c
   needs: []
   variables:
     GIT_DEPTH: "50"
@@ -1836,7 +1836,7 @@ netgear:test:
 netgear:apply:
   extends: .netgear_vault
   stage: deploy
-  image: willhallonline/ansible:latest@sha256:591182adebd3e00c02c97c92c72fcbf5e631bafe9149d81f53bbf3ad93526099
+  image: willhallonline/ansible:latest@sha256:6961cb07c11b11698708ee6f4c87555747f6113b5f25d65a4c07d483dacb2f1c
   resource_group: netgear-switches
   needs:
     - job: netgear:test
@@ -1958,7 +1958,7 @@ netgear:firmware:
 aruba-iap:test:
   extends: .interruptible
   stage: validate
-  image: willhallonline/ansible:latest@sha256:591182adebd3e00c02c97c92c72fcbf5e631bafe9149d81f53bbf3ad93526099
+  image: willhallonline/ansible:latest@sha256:6961cb07c11b11698708ee6f4c87555747f6113b5f25d65a4c07d483dacb2f1c
   needs: []
   variables:
     GIT_DEPTH: "50"
@@ -1991,7 +1991,7 @@ aruba-iap:test:
         - networking/firmware_night.py
 
 .aruba_iap_live:
-  image: willhallonline/ansible:latest@sha256:591182adebd3e00c02c97c92c72fcbf5e631bafe9149d81f53bbf3ad93526099
+  image: willhallonline/ansible:latest@sha256:6961cb07c11b11698708ee6f4c87555747f6113b5f25d65a4c07d483dacb2f1c
   resource_group: aruba-iap
   id_tokens:
     VAULT_ID_TOKEN:
@@ -2145,7 +2145,7 @@ aruba-iap:firmware:
 aruba-s2500:test:
   extends: .interruptible
   stage: validate
-  image: willhallonline/ansible:latest@sha256:591182adebd3e00c02c97c92c72fcbf5e631bafe9149d81f53bbf3ad93526099
+  image: willhallonline/ansible:latest@sha256:6961cb07c11b11698708ee6f4c87555747f6113b5f25d65a4c07d483dacb2f1c
   needs: []
   script:
     - python3 -m unittest discover -s networking/aruba-s2500 -p 'test_*.py' -v
@@ -2240,7 +2240,7 @@ aruba-s2500:firmware:
 denon:test:
   extends: .interruptible
   stage: validate
-  image: willhallonline/ansible:latest@sha256:591182adebd3e00c02c97c92c72fcbf5e631bafe9149d81f53bbf3ad93526099
+  image: willhallonline/ansible:latest@sha256:6961cb07c11b11698708ee6f4c87555747f6113b5f25d65a4c07d483dacb2f1c
   needs: []
   script:
     - python3 -m unittest discover -s networking/denon -p 'test_*.py' -v
@@ -2293,7 +2293,7 @@ denon:drift:
 amcrest:test:
   extends: .interruptible
   stage: validate
-  image: willhallonline/ansible:latest@sha256:591182adebd3e00c02c97c92c72fcbf5e631bafe9149d81f53bbf3ad93526099
+  image: willhallonline/ansible:latest@sha256:6961cb07c11b11698708ee6f4c87555747f6113b5f25d65a4c07d483dacb2f1c
   needs: []
   script:
     - python3 -m unittest discover -s networking/amcrest -p 'test_*.py' -v
@@ -2353,7 +2353,7 @@ amcrest:drift:
 slzb:test:
   extends: .interruptible
   stage: validate
-  image: willhallonline/ansible:latest@sha256:591182adebd3e00c02c97c92c72fcbf5e631bafe9149d81f53bbf3ad93526099
+  image: willhallonline/ansible:latest@sha256:6961cb07c11b11698708ee6f4c87555747f6113b5f25d65a4c07d483dacb2f1c
   needs: []
   script:
     - python3 -m unittest discover -s networking/slzb -p 'test_*.py' -v
@@ -2506,7 +2506,7 @@ ups-card:drift:
 ipmi:test:
   extends: .interruptible
   stage: validate
-  image: willhallonline/ansible:latest@sha256:591182adebd3e00c02c97c92c72fcbf5e631bafe9149d81f53bbf3ad93526099
+  image: willhallonline/ansible:latest@sha256:6961cb07c11b11698708ee6f4c87555747f6113b5f25d65a4c07d483dacb2f1c
   needs: []
   script:
     - python3 -m unittest discover -s ansible/roles/ipmi/files -p 'test_*.py' -v
