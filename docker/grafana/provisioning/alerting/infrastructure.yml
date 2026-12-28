@@ -3348,17 +3348,19 @@ groups:
       # Repairs first seen by the latest run (ci/ha-maintenance). No playbook:
       # the event router hands it to OpenClaw (ops), which reads the report and
       # proposes a fix as an MR or asks Noah when it needs him (re-auth).
+      # 100m lookback: shorter than the 2h between runs, so the alert clears by
+      # itself after the last run of the day instead of being re-sent as stale.
       - uid: ha-repairs-new
         title: Home Assistant Repairs new
         condition: C
         data:
           - refId: A
-            relativeTimeRange: {from: 10800, to: 0}
+            relativeTimeRange: {from: 6000, to: 0}
             datasourceUid: influxdb
             model:
               query: |
                 from(bucket: "metrics")
-                  |> range(start: -10800s)
+                  |> range(start: -6000s)
                   |> filter(fn: (r) => r._measurement == "ha_maintenance" and r._field == "repairs_new")
                   |> group(columns: ["host"])
                   |> last()
@@ -3381,7 +3383,8 @@ groups:
           severity: warning
 
       # An install the job started (auto or after Noah's tap) that did not
-      # verify. Page class home_automation (mailed outside quiet hours).
+      # verify. Page class home_automation (mailed outside quiet hours). Reads
+      # the latest run, so it clears once a later run has no failed install.
       - uid: ha-firmware-update-failed
         title: Home Assistant firmware update failed
         condition: C
@@ -3395,7 +3398,7 @@ groups:
                   |> range(start: -86400s)
                   |> filter(fn: (r) => r._measurement == "ha_maintenance" and r._field == "installs_failed")
                   |> group(columns: ["host"])
-                  |> sum()
+                  |> last()
                   |> keep(columns: ["_time", "_value", "host"])
               refId: A
           - refId: B
@@ -3410,7 +3413,7 @@ groups:
         execErrState: Error
         for: 0s
         annotations:
-          summary: "A device firmware install by the HA maintenance job did not verify (version unchanged or Z-Wave node not alive); auto installs are paused 3 days"
+          summary: "An update install by the HA maintenance job failed (refused by Home Assistant, version unchanged, or Z-Wave node not alive); auto installs are paused 3 days"
         labels:
           severity: warning
 
