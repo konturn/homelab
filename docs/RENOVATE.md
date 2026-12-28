@@ -10,6 +10,7 @@ Dependency updates are detected and proposed by a self-hosted
 | Schedule | pipeline schedule on `main`, `SCHEDULED_TASK=renovate`, `15 * * * *` (hourly) America/New_York. Ordinary updates are still only *created* 01:00–07:00 (`schedule` in `renovate.json`); the other runs pick up fast-track and security updates and keep existing MRs current |
 | Identity | project access token `renovate-bot` (Developer, `api`, 1-year expiry) in the masked + protected CI variable `RENOVATE_TOKEN` |
 | Dashboard | GitLab issue "Renovate dependency dashboard" (lists pending, rate-limited and approval-gated updates) |
+| Cache | `/cache/renovate` on the protected runner (host: `/cache/gitlab-runner/renovate`), created by `configure-base`. Safe to empty: the next run is only slower |
 | Config check | `renovate:validate` in MR pipelines that touch `renovate.json` |
 
 ## What it watches

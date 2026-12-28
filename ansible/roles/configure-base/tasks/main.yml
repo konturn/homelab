@@ -364,6 +364,16 @@
     - /certs/client
     - /cache/gitlab-runner
 
+# Renovate's cache, /cache/renovate in the `renovate` CI job. Its image runs
+# as uid 12021, which cannot create a directory in the root-owned parent.
+- name: Ensure the Renovate cache directory exists
+  ansible.builtin.file:
+    path: /cache/gitlab-runner/renovate
+    state: directory
+    owner: '12021'
+    group: root
+    mode: '0750'
+
 # Mounted as /cache in MR/branch jobs; job images that run as a non-root user
 # (e.g. willhallonline/ansible runs as "ansible") create /cache/pip etc.
 - name: Ensure unprotected runner cache directory exists

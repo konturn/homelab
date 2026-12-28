@@ -3055,12 +3055,20 @@ renovate:
     RENOVATE_BASE_DIR: $CI_PROJECT_DIR/.renovate
     RENOVATE_REPOSITORY_CACHE: enabled
     LOG_LEVEL: info
+  # The cache stays in place on the runner volume (/cache) instead of in
+  # `cache:`. That unpacked ~73,000 files and zipped them again every hour:
+  # ~2 GB of writes to /persistent_data, long enough to time out InfluxDB
+  # writes, and ~500 MB to the boot SSD. resource_group keeps runs from
+  # sharing it. The directory comes from the configure-base role; without it
+  # Renovate starts cold in RENOVATE_BASE_DIR, which is slower but works.
   script:
+    - |
+      if [ -w /cache/renovate ]; then
+        export RENOVATE_CACHE_DIR=/cache/renovate
+      else
+        echo "/cache/renovate is missing or not writable: running without a persistent cache"
+      fi
     - renovate
-  cache:
-    key: renovate-v1
-    paths:
-      - .renovate/cache
   rules:
     - if: $CI_COMMIT_BRANCH == "main" && $SCHEDULED_TASK == "renovate" && ($CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web")
 
