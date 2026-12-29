@@ -1615,7 +1615,7 @@ services:
       - DAC_OVERRIDE   # s6-overlay reads/writes files across users during init
     ports:
       - "443:8112"
-    image: 'lscr.io/linuxserver/deluge:2.2.0@sha256:3556f1100d9ea06c26db0daf3cf395eb615355fde0526cdbf5520114be457752'
+    image: 'lscr.io/linuxserver/deluge:2.2.0@sha256:be7e2533d8dab5dca054352016393033a333c7162e7a3e5fb2c84104af21dae3'
     restart: unless-stopped
     networks:
       internal:
