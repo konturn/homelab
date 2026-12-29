@@ -38,6 +38,38 @@ class CommonTest(unittest.TestCase):
             with open(os.path.join(d, "x.json")) as f:
                 self.assertEqual(json.load(f)["data"], {"k": 1})
             self.assertEqual(sorted(os.listdir(d)), ["x.json", "x.md"])
+            self.assertEqual(os.stat(os.path.join(d, "x.md")).st_mode & 0o777, 0o644)
+
+    def test_write_report_creates_missing_dirs(self):
+        with tempfile.TemporaryDirectory() as d:
+            common.REPORT_DIR = os.path.join(d, "reports", "updates")
+            common.write_report("x", "T", "s", ["a"], {})
+            self.assertEqual(sorted(os.listdir(common.REPORT_DIR)), ["x.json", "x.md"])
+
+    def test_write_report_refuses_symlinked_dir(self):
+        """Neither the last component nor a parent may be a symlink."""
+        for link, sub in (("updates", ""), ("reports", "updates")):
+            with self.subTest(link=link), tempfile.TemporaryDirectory() as d:
+                target = os.path.join(d, "target")
+                os.makedirs(os.path.join(target, sub))
+                os.symlink(target, os.path.join(d, link))
+                common.REPORT_DIR = os.path.join(d, link, sub).rstrip("/")
+                with self.assertRaises(OSError):
+                    common.write_report("x", "T", "s", ["a"], {})
+                self.assertEqual(os.listdir(os.path.join(target, sub)), [])
+
+    def test_write_report_replaces_symlinked_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            outside = os.path.join(d, "outside")
+            with open(outside, "w") as f:
+                f.write("keep")
+            common.REPORT_DIR = os.path.join(d, "r")
+            os.mkdir(common.REPORT_DIR)
+            os.symlink(outside, os.path.join(common.REPORT_DIR, "x.md"))
+            common.write_report("x", "T", "s", ["a"], {})
+            with open(outside) as f:
+                self.assertEqual(f.read(), "keep")
+            self.assertFalse(os.path.islink(os.path.join(common.REPORT_DIR, "x.md")))
 
     def test_versions(self):
         self.assertTrue(common.newer("6.7.0.52", "6.7.0.42"))

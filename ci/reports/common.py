@@ -18,9 +18,9 @@ import datetime as dt
 import json
 import os
 import re
+import secrets
 import subprocess
 import sys
-import tempfile
 from typing import Any, Iterable, List, Optional, Sequence
 
 REPORT_DIR = os.environ.get(
@@ -56,21 +56,50 @@ def render(title: str, summary: str, lines: Sequence[str], generated: Optional[s
     return "\n".join(out + lines) + "\n"
 
 
-def _atomic_write(path: str, text: str) -> None:
-    d = os.path.dirname(path)
-    fd, tmp = tempfile.mkstemp(dir=d, prefix=".tmp-", suffix=os.path.basename(path))
+def _open_report_dir(path: str) -> int:
+    """Open the report directory (created if missing) and return its fd.
+
+    The directory lives in a tree a container can write, and the reports run as
+    root, so no path component may be a symlink: each one is opened relative to
+    its parent with O_NOFOLLOW, and everything after that goes through the fd.
+    """
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+    fd = os.open("/", flags)
+    try:
+        for part in [p for p in os.path.abspath(path).split("/") if p]:
+            try:
+                nfd = os.open(part, flags, dir_fd=fd)
+            except FileNotFoundError:
+                os.mkdir(part, 0o755, dir_fd=fd)
+                nfd = os.open(part, flags, dir_fd=fd)
+            os.close(fd)
+            fd = nfd
+    except BaseException:
+        os.close(fd)
+        raise
+    return fd
+
+
+def _fchown(fd: int) -> None:
+    try:
+        os.fchown(fd, REPORT_UID, REPORT_GID)
+    except PermissionError:
+        pass
+
+
+def _atomic_write(dir_fd: int, name: str, text: str) -> None:
+    tmp = f".tmp-{secrets.token_hex(8)}-{name}"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600, dir_fd=dir_fd)
     try:
         with os.fdopen(fd, "w") as f:
             f.write(text)
-        os.chmod(tmp, 0o644)
-        try:
-            os.chown(tmp, REPORT_UID, REPORT_GID)
-        except PermissionError:
-            pass
-        os.replace(tmp, path)
+            f.flush()
+            os.fchmod(f.fileno(), 0o644)
+            _fchown(f.fileno())
+        os.replace(tmp, name, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)
     except BaseException:
         try:
-            os.unlink(tmp)
+            os.unlink(tmp, dir_fd=dir_fd)
         except FileNotFoundError:
             pass
         raise
@@ -78,17 +107,17 @@ def _atomic_write(path: str, text: str) -> None:
 
 def write_report(name: str, title: str, summary: str, lines: Sequence[str], data: Any,
                  more_hint: str = "") -> str:
-    os.makedirs(REPORT_DIR, mode=0o755, exist_ok=True)
-    try:
-        os.chown(REPORT_DIR, REPORT_UID, REPORT_GID)
-    except PermissionError:
-        pass
     generated = utc_now()
     md = render(title, summary, lines, generated=generated,
                 more_hint=more_hint or f"see {name}.json")
     payload = {"generated": generated, "summary": summary, "data": data}
-    _atomic_write(os.path.join(REPORT_DIR, f"{name}.json"), json.dumps(payload, indent=1, sort_keys=True) + "\n")
-    _atomic_write(os.path.join(REPORT_DIR, f"{name}.md"), md)
+    dir_fd = _open_report_dir(REPORT_DIR)
+    try:
+        _fchown(dir_fd)
+        _atomic_write(dir_fd, f"{name}.json", json.dumps(payload, indent=1, sort_keys=True) + "\n")
+        _atomic_write(dir_fd, f"{name}.md", md)
+    finally:
+        os.close(dir_fd)
     log(f"wrote {os.path.join(REPORT_DIR, name)}.md: {clip(summary, MAX_SUMMARY)}")
     return md
 

@@ -17,7 +17,8 @@ or logs.
 
 Each report writes `<name>.md` and `<name>.json` to
 `/persistent_data/application/openclaw/workspace/reports/updates/` on the
-router (owner 1000). The markdown has a fixed header the digest relies on:
+router (owner 1000). The writer refuses a symlink anywhere in that path. The
+markdown has a fixed header the digest relies on:
 
 ```
 # <Title>
