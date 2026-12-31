@@ -1113,6 +1113,12 @@
     - "'router' in inventory_hostname"
     - not ansible_check_mode
 
+### GPU containers: refuse a deploy that would take them down for good
+- ansible.builtin.import_tasks: gpu_guard.yml
+  when:
+    - "'router' in inventory_hostname"
+    - not ansible_check_mode
+
 # compose up starts every exited container again, so the run-once init
 # containers below (no restart policy, exit 0 when there is nothing to do)
 # are re-run, in under a second, on every deploy. That alone is not reported

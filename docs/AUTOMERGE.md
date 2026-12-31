@@ -551,6 +551,12 @@ references the new image until the revert MR is merged, so a full deploy in
 the meantime would apply it again. Merge (or close) the revert MR, then close
 the issue.
 
+For a GPU service the full deploy has its own check
+(`configure-homelab-services` `gpu_guard.yml`): while `nvidia-container-cli
+info` fails on the router, it stops before compose up if a compose dry run
+would create, recreate or start a container that reserves an NVIDIA device. A
+deploy that leaves those containers alone goes ahead.
+
 ## Pre-upgrade backups
 
 Home Assistant's monthly releases can migrate `.storage` and its recorder

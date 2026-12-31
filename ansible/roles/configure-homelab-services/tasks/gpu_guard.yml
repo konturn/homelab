@@ -1,0 +1,69 @@
+---
+# Stop a full deploy before compose up if it would touch a GPU container that
+# could not start again (docs/AUTOMERGE.md, "Deploy and rollback").
+#
+# A GPU container starts through nvidia-container-cli. If the loaded kernel
+# module and the userspace driver differ (an unattended driver upgrade without
+# a reboot), a recreated GPU container stays down until the host is rebooted,
+# while the old one would have kept running. ansible/service-update.yml has
+# the same check for per-service deploys, but after it refuses an image update
+# main still names the new image, and the next full deploy would apply it.
+#
+# The compose dry run (check_mode) lists what compose up would do. A deploy
+# that leaves the GPU containers alone goes ahead.
+- name: GPU guard - check that a new GPU container can start
+  ansible.builtin.command:
+    cmd: nvidia-container-cli info
+  register: _gpu_guard_cli
+  changed_when: false
+  failed_when: false
+
+- name: GPU guard - find what compose up would do to the GPU containers
+  when: _gpu_guard_cli.rc | default(1) != 0
+  block:
+    - name: GPU guard - list the containers that reserve an NVIDIA device
+      ansible.builtin.shell:
+        cmd: |
+          set -euo pipefail
+          cd {{ docker_compose_dest_path | quote }}
+          docker compose -p {{ docker_compose_project_name | default('docker') | quote }}{% for f in docker_compose_file_names %} -f {{ f | trim | quote }}{% endfor %} config --format json \
+            | python3 -c '
+          import json, sys
+          for name, svc in sorted(json.load(sys.stdin)["services"].items()):
+              devs = (((svc.get("deploy") or {}).get("resources") or {}).get("reservations") or {}).get("devices") or []
+              if (svc.get("gpus") or svc.get("runtime") == "nvidia"
+                      or any(d.get("driver") == "nvidia" or "gpu" in (d.get("capabilities") or []) for d in devs)):
+                  print(svc.get("container_name") or name)
+          '
+        executable: /bin/bash
+      register: _gpu_guard_containers
+      changed_when: false
+
+    - name: GPU guard - dry run of compose up
+      community.docker.docker_compose_v2:
+        project_name: "{{ docker_compose_project_name | default('docker') }}"
+        project_src: "{{ docker_compose_dest_path }}/"
+        files: "{{ docker_compose_file_names }}"
+        state: present
+        remove_orphans: true
+      check_mode: true
+      timeout: 300
+      register: _gpu_guard_plan
+      changed_when: false
+
+    - name: GPU guard - refuse to touch GPU containers that could not start again
+      ansible.builtin.assert:
+        that:
+          - _gpu_guard_hit | length == 0
+        fail_msg: >-
+          compose up would create, recreate or start {{ _gpu_guard_hit | join(', ') }}, but
+          nvidia-container-cli cannot initialise
+          ({{ (_gpu_guard_cli.stderr | default('') ~ ' ' ~ _gpu_guard_cli.msg | default('')) | trim | truncate(300) }}),
+          so it would stay down. compose up was not run. A driver/library version mismatch means
+          the kernel module is older than the userspace driver: reboot the host, then re-run this job.
+        success_msg: The NVIDIA stack is broken, but this deploy leaves the GPU containers alone.
+      vars:
+        _gpu_guard_hit: >-
+          {{ _gpu_guard_plan.actions | selectattr('what', 'equalto', 'container')
+             | map(attribute='id') | unique
+             | intersect(_gpu_guard_containers.stdout_lines) }}

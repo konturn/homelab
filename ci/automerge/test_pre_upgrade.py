@@ -228,6 +228,22 @@ class PlaybookOrderTests(unittest.TestCase):
         self.assertIn("nvidia-container-cli", self.block[idx[1]]["ansible.builtin.command"]["cmd"])
         self.assertIn('"nvidia"', self.block[idx[0]]["ansible.builtin.shell"]["cmd"])
 
+    def test_full_deploy_gpu_guard_before_compose_up(self):
+        tasks = REPO / "ansible" / "roles" / "configure-homelab-services" / "tasks"
+        main = yaml.safe_load((tasks / "main.yml").read_text())
+        guard = next(i for i, t in enumerate(main) if t.get("ansible.builtin.import_tasks") == "gpu_guard.yml")
+        up = self.index(main, "Create and start Docker services")
+        self.assertLess(guard, up)
+        check, block = yaml.safe_load((tasks / "gpu_guard.yml").read_text())
+        self.assertEqual(check["ansible.builtin.command"]["cmd"], "nvidia-container-cli info")
+        plan = block["block"][self.index(block["block"], "GPU guard - dry run of compose up")]
+        self.assertIs(plan["check_mode"], True)       # never a real compose up
+        # the dry run must plan exactly what the real task does
+        self.assertEqual(plan["community.docker.docker_compose_v2"],
+                         main[up]["community.docker.docker_compose_v2"])
+        for t in block["block"]:
+            self.assertNotIn("ignore_errors", t)
+
     def test_prune_does_not_fail_the_deploy(self):
         t = self.block[self.index(self.block, "Prune old pre-upgrade backups")]
         self.assertTrue(t["ignore_errors"])
