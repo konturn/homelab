@@ -832,7 +832,7 @@ services:
       retries: 3
       start_period: 60s
   jackett:
-    image: linuxserver/jackett:0.25.360@sha256:298f143e1bc6e16153e662a63ef91ed72d9f033140afe9b123188af24517b0d3
+    image: linuxserver/jackett:0.25.388@sha256:f5f9393fa7e79d70f4fb8ae8b4c804fad8c132905e49f91357688b85e35a6bc9
     container_name: jackett
     security_opt:
       - no-new-privileges=true
