@@ -52,11 +52,19 @@ got=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["domain"])
 
 opts=(-rlpc --delete --omit-dir-times --chmod=D755,F644 --exclude=__pycache__/ --itemize-changes)
 [ "$mode" = --check ] && opts+=(--dry-run)
-[ "$mode" = --check ] || install -d -m 0755 "$dest"
+plain="$dest and its parent must be plain directories, not symbolic links"
+[ ! -L "$dest" ] && [ ! -L "$(dirname "$dest")" ] || fail "$plain"
+[ "$mode" = --check ] || [ -d "$dest" ] || install -d -m 0755 "$dest"
 [ -d "$dest" ] || { echo "changed: new install (check mode)"; exit 0; }
-out=$(rsync "${opts[@]}" "$src/" "$dest/")
+# Work from inside <dest>, checked again there: after the cd, a later change to
+# the path cannot redirect the writes.
+config=$(realpath -e -- "$(dirname "$(dirname "$dest")")") || fail "no Home Assistant config directory"
+cd -P -- "$dest"
+[ "$(pwd -P)" = "$config/$(basename "$(dirname "$dest")")/$domain" ] \
+  || fail "$plain"
+out=$(rsync "${opts[@]}" "$src/" ./)
 if [ -n "$out" ]; then
-  [ "$mode" = --check ] || chown -R root:root "$dest"
+  [ "$mode" = --check ] || chown -R root:root .
   echo "changed: $(wc -l <<<"$out") paths"
   printf '%s\n' "$out" | head -50
 else
