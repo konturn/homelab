@@ -553,7 +553,7 @@ services:
     read_only: true
     tmpfs:
       - /tmp
-    image: networkstatic/iperf3:latest@sha256:e449b7d4aa1e06076cb7645308bee5e25f7ad430741aa3e3c1fe2c592d6ea2f6
+    image: networkstatic/iperf3:latest@sha256:3219790eb600692ec3291b6e93b9edf5b34403685585a103c33150643c5e9298
     ports:
       - "5201/tcp"
     networks:
