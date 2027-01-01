@@ -111,6 +111,7 @@ stop_container() {
 }
 
 copy_throttled() { # src dst: at --rate MB/s, keeping owner and mode
+  rm -f -- "$2" || die "cannot replace $2"   # always a new file, never one already there
   pv -q -L "${RATE}m" "$1" > "$2" || { rm -f "$2"; die "copy of $1 failed"; }
   chown --reference="$1" "$2"
   chmod --reference="$1" "$2"
@@ -263,6 +264,7 @@ influx_restore() {
   rm -f "$data/influxd.sqlite-wal" "$data/influxd.sqlite-shm"
   for f in "${INFLUX_FILES[@]}" influxd.sqlite-wal; do
     [ -e "$DIR/$f" ] || continue
+    rm -f -- "$data/$f.restore"   # always a new file, never one already there
     cp -a "$DIR/$f" "$data/$f.restore"
     mv -f "$data/$f.restore" "$data/$f"
   done
@@ -356,11 +358,17 @@ nc_locate() { # cid: sets HTML, DATA, APPDATA, DBCID, NC_VERSION
   # Only the datadirectory /data layout is supported: anywhere else, there
   # is no appdata_<instanceid> under the /data mount and this refuses.
   APPDATA="$DATA/appdata_$id"
-  [ -d "$APPDATA" ] || die "$APPDATA does not exist (is datadirectory /data?)"
+  nc_check_appdata
   NC_VERSION=$(nc_version "$HTML")
   DBCID=$(container "$NC_DB_SERVICE")
   [ -n "$DBCID" ] || die "no container for $PROJECT/$NC_DB_SERVICE"
   [ "$(docker inspect -f '{{.State.Running}}' "$DBCID")" = true ] || die "$NC_DB_SERVICE is not running"
+}
+
+nc_check_appdata() { # the app data must be a directory of its own, not a link
+  # Called again once Nextcloud is stopped, when it can no longer change.
+  [ ! -L "$APPDATA" ] || die "$APPDATA is a symbolic link; only a plain directory is supported"
+  [ -d "$APPDATA" ] || die "$APPDATA does not exist (is datadirectory /data?)"
 }
 
 nc_version() { # html dir: installed version from version.php, e.g. 35.0.2.1
@@ -380,6 +388,7 @@ nc_backup() {
   # Stopped, so nothing writes to the database, the code or the app data
   # while they are copied, and the three match each other.
   stop_container "$cid"
+  nc_check_appdata
   say "dumping the database at ${RATE} MB/s (Nextcloud $NC_VERSION)"
   # The root password stays inside the database container (as in
   # restic-db-dumps); MYSQL_PWD keeps it out of the process list.
@@ -417,6 +426,7 @@ nc_restore() {
     || die "the backup is of another Nextcloud instance"
   want=$(grep -m1 '^version=' "$DIR/INFO" | cut -d= -f2)
   stop_container "$cid"
+  nc_check_appdata
   say "restoring the database at ${RATE} MB/s (Nextcloud $NC_VERSION -> $want)"
   # The dump starts with DROP DATABASE / CREATE DATABASE, so tables the new
   # version added are removed too. Grants live in mysql.*, not in the database.

@@ -459,6 +459,19 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual((cfg / "home-assistant.log").read_text(), "new log\n")   # excluded: left alone
         self.assertTrue((cfg / ".cache" / "blob").exists())
 
+    def test_ha_restore_replaces_leftover_temporary_file(self):
+        cfg = self.ha_config()
+        self.env["STUB_IMAGE_SCHEMA"] = "54"
+        d = self.root / "homeassistant" / "20261107T120000Z-a-to-b"
+        self.ha("backup", d, "--new-image", "ha:new")
+        other = self.tmp / "other"
+        other.write_text("unrelated")
+        (cfg / "home-assistant_v2.db.restore").symlink_to(other)
+        self.ha("restore", d)
+        self.assertEqual(other.read_text(), "unrelated")
+        self.assertFalse((cfg / "home-assistant_v2.db").is_symlink())
+        self.assertEqual(rows(cfg / "home-assistant_v2.db"), 200)
+
     def test_ha_backup_unknown_new_schema_copies_database(self):
         self.ha_config()
         self.env["STUB_IMAGE_SCHEMA"] = ""
@@ -594,6 +607,18 @@ class ScriptTests(unittest.TestCase):
         self.assertFalse((data / "influxd.sqlite-wal").exists())
         self.assertTrue((data / "engine" / "data" / "000002.tsm").exists())   # data is not touched
 
+    def test_influx_restore_replaces_leftover_temporary_file(self):
+        data = self.influx_data()
+        d = self.root / "influxdb" / "20261107T120000Z-a-to-b"
+        self.influx("backup", d, "--new-image", "influxdb:new")
+        other = self.tmp / "other"
+        other.write_text("unrelated")
+        (data / "influxd.bolt.restore").symlink_to(other)
+        self.influx("restore", d)
+        self.assertEqual(other.read_text(), "unrelated")
+        self.assertFalse((data / "influxd.bolt").is_symlink())
+        self.assertEqual((data / "influxd.bolt").read_bytes(), b"bolt v1" * 100)
+
     def test_influx_restore_refuses_bad_checksum(self):
         data = self.influx_data()
         d = self.root / "influxdb" / "20261107T120000Z-a-to-b"
@@ -720,6 +745,23 @@ class ScriptTests(unittest.TestCase):
         self.nc("restore", d)
         self.assertEqual((app / "js" / "core" / "merged.js").read_text(), "old js")
         self.assertFalse(any(mp.iterdir()))           # nothing restored into the bare mountpoint
+
+    def test_nc_linked_appdata_refused(self):
+        _, app = self.nc_setup()
+        d = self.root / "nextcloud" / "20261115T120000Z-a-to-b"
+        self.nc("backup", d, "--new-image", "nextcloud:new")
+        (self.stub / "state").write_text("running\n")
+        other = self.tmp / "other"
+        other.mkdir()
+        (other / "keep").write_text("unrelated")
+        app.rename(app.parent / "moved")
+        app.symlink_to(other)
+        self.assertIn("symbolic link", self.nc("restore", d, ok=False).stdout)
+        self.assertFalse((self.stub / "loaded").exists())             # refused before the database restore
+        d2 = self.root / "nextcloud" / "20261116T120000Z-a-to-b"
+        self.assertIn("symbolic link", self.nc("backup", d2, "--new-image", "nextcloud:new", ok=False).stdout)
+        self.assertEqual((self.stub / "state").read_text().strip(), "running")   # refused before the stop
+        self.assertEqual([p.name for p in other.iterdir()], ["keep"])
 
     def test_nc_truncated_dump_refused(self):
         self.nc_setup()
