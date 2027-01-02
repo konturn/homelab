@@ -564,25 +564,36 @@
 # settings in global.override.env and logged "Connection refused" every
 # minute. SMTP is configured only through the env file, so drop any smtp_* /
 # sendmail keys the panel saved.
+#
+# config.json must be a regular file (a symlink fails the task), and the new
+# version is written to a fresh temp file that is then renamed over it.
 - name: Keep Vaultwarden sign-ups disabled and SMTP env-managed in config.json
   ansible.builtin.shell: |
     f={{ docker_persistent_data_path }}/bitwarden/data/config.json
-    [ -f "$f" ] || exit 0
+    [ -e "$f" ] || [ -L "$f" ] || exit 0
     python3 - "$f" <<'EOF'
-    import json, os, sys
+    import json, os, stat, sys, tempfile
     p = sys.argv[1]
-    d = json.load(open(p))
+    fd = os.open(p, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        sys.exit(p + " is not a regular file")
+    with os.fdopen(fd) as f:
+        d = json.load(f)
     mail_keys = [k for k in d if k.startswith("smtp_") or k in ("use_sendmail", "sendmail_command")]
     if d.get("signups_allowed") is False and not mail_keys:
         sys.exit(0)
     d["signups_allowed"] = False
     for k in mail_keys:
         del d[k]
-    tmp = p + ".tmp"
-    with open(tmp, "w") as f:
-        json.dump(d, f, indent=2)
-    os.chmod(tmp, 0o700)
-    os.replace(tmp, p)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(p), prefix=".config.json.")
+    try:
+        with os.fdopen(fd, "w") as f:
+            json.dump(d, f, indent=2)
+            os.fchmod(f.fileno(), 0o700)
+        os.replace(tmp, p)
+    except BaseException:
+        os.unlink(tmp)
+        raise
     print("changed")
     EOF
   register: vaultwarden_config
